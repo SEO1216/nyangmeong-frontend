@@ -28,9 +28,10 @@ import { IMAGE_KIND } from '@/features/ai/api';
 import { AI_ROLE } from '@/features/ai/shared/aiCodes';
 import {
   FALLBACK_MESSAGE,
-  getFallbackCount,
-  increaseFallbackCount,
-  resetFallbackCount,
+  NO_FALLBACK,
+  getFallback,
+  increaseFallback,
+  resetFallback,
 } from '@/features/ai/shared/fallbackCount';
 import { toRoute } from '@/features/ai/shared/screenPaths';
 import { AiHostContext } from '@/features/ai/chat/aiHost';
@@ -441,8 +442,8 @@ export default function AiChatScreen({
   const [notice, setNotice] = useState(null);
   /** 보내기 전 마지막 서버 메시지 번호: 이보다 큰 내 메시지가 오면 임시 말풍선을 제거 */
   const [pendingAfterSn, setPendingAfterSn] = useState(0);
-  /** 선택된 대화의 연속 실패 횟수 */
-  const [fallbackCount, setFallbackCount] = useState(0);
+  /** 선택된 대화의 연속 실패 횟수·마지막 실패 메시지 번호 */
+  const [fallback, setFallback] = useState(NO_FALLBACK);
   const isAnswering =
     answer.status === 'waiting' ||
     answer.status === 'streaming' ||
@@ -509,7 +510,7 @@ export default function AiChatScreen({
     setNotice(null);
     resetCards();
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   /**
@@ -525,7 +526,7 @@ export default function AiChatScreen({
     }
     /** 확인 카드 묶음: ACTION 판정, 또는 검색 답변 끝(요약 글 메시지 뒤 자리) */
     if (result.actions.length > 0) {
-      setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+      setFallback(resetFallback(aiCnvrsRoomSn));
       /** 보낸 카드와 같은 도구면 붙인 파일(분석한 사진)을 이어 붙임: 같은 도구 카드끼리 순서대로 */
       const sentCards = actions.actionCards.filter((item) =>
         sentKeys.includes(item.key),
@@ -563,13 +564,15 @@ export default function AiChatScreen({
       const nextRoute = toRoute(intent);
       if (nextRoute) {
         setRoute({ ...nextRoute, id: Date.now(), status: 'waiting' });
-        setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+        setFallback(resetFallback(aiCnvrsRoomSn));
       } else {
         setNotice('fallback');
       }
     }
     if (intent?.kind === 'FALLBACK') {
-      setFallbackCount(increaseFallbackCount(aiCnvrsRoomSn));
+      setFallback(
+        increaseFallback(aiCnvrsRoomSn, result.message?.aiCnvrsMsgSn),
+      );
     }
     if (intent?.kind === 'RECEIPT') setNotice('receipt');
   };
@@ -845,7 +848,7 @@ export default function AiChatScreen({
   useEffect(() => {
     if (answer.status !== 'done') return;
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- 답변 완료 시점에 맞춘 초기화 */
-    setFallbackCount(resetFallbackCount(answer.aiCnvrsRoomSn));
+    setFallback(resetFallback(answer.aiCnvrsRoomSn));
   }, [answer.status, answer.aiCnvrsRoomSn]);
 
   /** 유예 종료 후 본창 이동 */
@@ -905,7 +908,7 @@ export default function AiChatScreen({
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(aiCnvrsRoomSn);
-    setFallbackCount(getFallbackCount(aiCnvrsRoomSn));
+    setFallback(getFallback(aiCnvrsRoomSn));
     setIsDrawerOpen(false);
   };
 
@@ -917,7 +920,7 @@ export default function AiChatScreen({
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   const handleNewChat = () => {
@@ -1094,7 +1097,8 @@ export default function AiChatScreen({
                       ]
                     : []),
                 ]}
-                fallbackCount={fallbackCount}
+                fallbackCount={fallback.count}
+                fallbackMsgSn={fallback.msgSn}
                 actionCards={actions.actionCards}
                 latestGroupKey={latestGroupKey}
                 onRegenerate={(message) =>

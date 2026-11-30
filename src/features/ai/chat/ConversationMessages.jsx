@@ -155,6 +155,7 @@ const isRecent = (regDt) => {
 export default function ConversationMessages({
   messages,
   fallbackCount,
+  fallbackMsgSn,
   actionCards = [],
   latestGroupKey,
   photoPreviews = {},
@@ -204,7 +205,8 @@ export default function ConversationMessages({
   const renderMessage = (message) => {
     if (
       message.roleCd !== AI_ROLE.USER &&
-      message.cnvrsCn === FALLBACK_MESSAGE
+      (message.aiCnvrsMsgSn === fallbackMsgSn ||
+        message.cnvrsCn === FALLBACK_MESSAGE)
     ) {
       return (
         <li key={message.aiCnvrsMsgSn}>
