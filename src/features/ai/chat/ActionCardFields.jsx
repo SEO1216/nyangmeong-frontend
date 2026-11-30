@@ -194,25 +194,94 @@ function InspectionTable({ card, values }) {
   );
 }
 
-/** 목록 칸(지출 줄 등): 줄마다 칸 이름 값을 잇는다, 번호 칸·서버가 만드는 칸·빈 칸은 뺀다 */
-function ArrayItems({ param, values, input }) {
+/** 목록 칸 줄 안에서 카드로 고르는 칸 종류: 코드만(영수증 저장 카드의 반려동물별 검진 종류) */
+const EDITABLE_ITEM_TYPES = ['code'];
+
+/**
+ * 목록 칸(지출 줄 등): 줄마다 칸 이름 값을 잇는다, 번호 칸·서버가 만드는 칸·빈 칸은 뺀다
+ * - 반려동물 번호(petSn)가 있는 줄은 이름을 앞에 둔다, 줄 안 목록 칸(처방약 등)은 건수
+ * - 카드를 받을 때 비어 있던 줄 안 필수 코드 칸(receipt-card의 pets[n].ckupTypeCd)은 그 줄 아래에서 고른다(추가-3)
+ */
+function ArrayItems({
+  card,
+  field,
+  param,
+  values,
+  input,
+  isDisabled = true,
+  onChangeInput,
+}) {
+  const { data: pets } = useChatPets();
   const itemParams = Object.entries(param.items ?? {}).filter(
-    ([field, itemParam]) =>
-      !/Sn$/.test(field) && !itemParam?.generated && itemParam?.type !== 'file',
+    ([sub, itemParam]) =>
+      !/Sn$/.test(sub) && !itemParam?.generated && itemParam?.type !== 'file',
   );
+  const firstRows = card?.input?.[field];
+  const editableOf = (index) =>
+    itemParams.filter(
+      ([sub, itemParam]) =>
+        onChangeInput &&
+        itemParam.required &&
+        EDITABLE_ITEM_TYPES.includes(itemParam.type) &&
+        isEmpty(firstRows?.[index]?.[sub]),
+    );
+  const changeRow = (index, patch) =>
+    onChangeInput({
+      [field]: values.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...patch } : row,
+      ),
+    });
+  const petName = (petSn) =>
+    pets?.find((pet) => pet.petSn === petSn)?.petNm ?? null;
   return (
-    <ul className="flex flex-col gap-1">
-      {values.map((value, index) => (
-        <li key={index}>
-          {itemParams
-            .filter(([field]) => !isEmpty(value[field]))
-            .map(
-              ([field, itemParam]) =>
-                `${actionFieldName(field)} ${formatValue(itemParam, value[field], input)}`,
+    <ul className="flex flex-col gap-2">
+      {values.map((value, index) => {
+        const editable = editableOf(index);
+        const editableSubs = editable.map(([sub]) => sub);
+        const text = [
+          ...(value.petSn != null && petName(value.petSn)
+            ? [petName(value.petSn)]
+            : []),
+          ...itemParams
+            .filter(
+              ([sub]) => !editableSubs.includes(sub) && !isEmpty(value[sub]),
             )
-            .join(' · ')}
-        </li>
-      ))}
+            .map(([sub, itemParam]) =>
+              itemParam.type === 'array' && Array.isArray(value[sub])
+                ? `${actionFieldName(sub)} ${value[sub].length}건`
+                : `${actionFieldName(sub)} ${formatValue(itemParam, value[sub], input)}`,
+            ),
+        ].join(' · ');
+        return (
+          <li key={index} className="flex flex-col gap-2">
+            <span className="whitespace-pre-wrap">{text}</span>
+            {editable.map(([sub, itemParam]) => {
+              const isMissing = isEmpty(value[sub]);
+              return (
+                <div key={sub} className="flex flex-col gap-1">
+                  <span className="text-sm leading-[22px] text-subtle">
+                    {actionFieldName(sub)}
+                  </span>
+                  <EditableValue
+                    card={card}
+                    field={sub}
+                    param={itemParam}
+                    value={value[sub]}
+                    isMissing={isMissing}
+                    isDisabled={isDisabled}
+                    onChangeInput={(patch) => changeRow(index, patch)}
+                  />
+                  {isMissing && (
+                    <span className="text-sm leading-[22px] text-danger">
+                      {MISSING}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -967,7 +1036,17 @@ export default function ActionCardFields({
               />
             );
           } else if (param.type === 'array' && Array.isArray(value)) {
-            content = <ArrayItems param={param} values={value} input={input} />;
+            content = (
+              <ArrayItems
+                card={card}
+                field={field}
+                param={param}
+                values={value}
+                input={input}
+                isDisabled={isDisabled || !isActive}
+                onChangeInput={onChangeInput}
+              />
+            );
           } else if (field === 'cldrBadgeColrCd') {
             content = <BadgeColor value={value} />;
           } else {

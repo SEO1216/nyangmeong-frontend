@@ -84,9 +84,33 @@ export const requiredFields = (card, input) => {
   return [...new Set(fields)];
 };
 
-/** 빈 필수·조건부 필수 칸: 값이 바뀔 때마다 다시 판정 */
-export const missingFields = (card, input) =>
-  requiredFields(card, input).filter((field) => isEmptyValue(input[field]));
+/**
+ * 목록 칸 줄 안의 빈 필수 칸: "pets[0].ckupTypeCd"(receipt-card의 반려동물별 검진 종류, 추가-3)
+ * - 줄 안 목록 칸(처방약 등)·서버가 만드는 칸은 세지 않는다
+ */
+const missingItemFields = (card, input) =>
+  Object.entries(card.params).flatMap(([field, param]) => {
+    if (param.type !== 'array' || !param.items || !Array.isArray(input[field])) {
+      return [];
+    }
+    return input[field].flatMap((row, index) =>
+      Object.entries(param.items)
+        .filter(
+          ([sub, itemParam]) =>
+            itemParam.required &&
+            !itemParam.generated &&
+            itemParam.type !== 'array' &&
+            isEmptyValue(row?.[sub]),
+        )
+        .map(([sub]) => `${field}[${index}].${sub}`),
+    );
+  });
+
+/** 빈 필수·조건부 필수 칸(목록 칸 줄 안 포함): 값이 바뀔 때마다 다시 판정 */
+export const missingFields = (card, input) => [
+  ...requiredFields(card, input).filter((field) => isEmptyValue(input[field])),
+  ...missingItemFields(card, input),
+];
 
 /** 파일 칸(type file): 서버가 채우지 않고 React가 붙인다(분석한 사진 등) */
 export const fileFields = (card) =>

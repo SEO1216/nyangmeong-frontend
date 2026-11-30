@@ -50,7 +50,8 @@ const aiClass = (isAi) => (isAi ? 'border-dashed' : '');
 /**
  * [영수증 인식 결과 확인] (FN-HLT-002-34~46)
  * - LJS의 영수증 업로드 모달(SCR-AIM-008)이 받은 AI 서버 분석 응답을 그대로 받아 확인·수정
- * - result: { recptSn, petSn(업로드 때 고른 반려동물), ocr }, onSaved(saved): [{ petSn, petNm, ckupRcdSn }]
+ * - result: { recptSn, petSn(업로드 때 고른 반려동물), ocr }, onSaved(saved, request): saved는 [{ petSn, petNm, ckupRcdSn }]
+ * - request: 저장한 값 { hsptlNm, ckupYmd, pets: [{ petSn, ckupTypeCd, amt }] }(AI 대화창이 결과 줄에 씀, 건강 일지는 안 씀)
  * - onRetake: 입력을 버리고 업로드로 복귀
  */
 export default function ReceiptResultStep({
@@ -191,6 +192,15 @@ export default function ReceiptResultStep({
         onSuccess: (saved) =>
           onSaved(
             saved.map((item) => ({ ...item, petNm: findPetNm(item.petSn) })),
+            {
+              hsptlNm: hospNm.trim(),
+              ckupYmd,
+              pets: payload.map((entry) => ({
+                petSn: entry.petSn,
+                ckupTypeCd: entry.ckupTypeCd,
+                amt: entry.ledgerAmt,
+              })),
+            },
           ),
         onError: () => setPhase(null),
       },

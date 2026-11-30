@@ -231,6 +231,21 @@ export const saveReceiptResult = async ({ aiCnvrsRoomSn, result, ocr }) => {
 };
 
 /**
+ * 대화창 영수증 저장 카드 (POST /ai/conversations/{aiCnvrsRoomSn}/receipt-card, ai 저장소 docs/api/chat.md)
+ * - 인식 성공(RECOGNIZED)이면 receipt-result 대신 부른다: 결과 요약 AI 메시지 저장 + 영수증 저장 확인 카드(draft_receipt_save)
+ * - 분석 응답(recptSn·ocr)을 그대로, petSn은 분석 때 고른 반려동물(구역 없는 영수증의 줄 반려동물)
+ * - 응답: { aiCnvrsRoomSn, messages, action, noCardReason }. 카드를 못 만들면 action null, noCardReason NEEDS_FORM·NO_TOOL
+ */
+export const saveReceiptCard = async ({ aiCnvrsRoomSn, recptSn, petSn, ocr }) => {
+  touchConversation(aiCnvrsRoomSn);
+  const { messages, action, noCardReason } = await aiApi.post(
+    `/conversations/${aiCnvrsRoomSn}/receipt-card`,
+    { result: 'RECOGNIZED', recptSn, petSn, ocr },
+  );
+  return { aiCnvrsRoomSn, messages, action, noCardReason };
+};
+
+/**
  * 대화창 검사결과지 PDF 분석 (POST /ai/checkups/lab-results, multipart, ai 저장소 docs/api/checkup.md)
  * - 응답 { items, excludedArtclNms }, 오류 NOT_LAB_RESULT(422)·PDF_ANALYZE_TIMEOUT(504)·PDF_ANALYZE_API_ERROR(502)
  */
