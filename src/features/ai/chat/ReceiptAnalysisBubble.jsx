@@ -5,6 +5,7 @@ import { FAILURE } from '../receipt/receiptFailure';
 import PetChoiceChips from './PetChoiceChips';
 import AiAvatar from './AiAvatar';
 import AnalyzingStatus from '@/components/AnalyzingStatus';
+import useTypewriter, { messageTypingKey } from './useTypewriter';
 
 const EMPTY_MARK = '—';
 const AI_NOTICE =
@@ -64,6 +65,16 @@ function AiRow({ avatarPet, children }) {
       </div>
     </div>
   );
+}
+
+/**
+ * 인식 성공 요약 글: 다른 답변처럼 앞에서부터 펼친다(동작 줄이기면 바로 전체)
+ * - 키는 저장된 요약 메시지 키: 펼치는 동안 뒤 저장 확인 카드를 숨기고, 대화 목록이 그 메시지를 다시 그려도 처음부터 펼치지 않는다
+ */
+function SummaryText({ text, summarySn }) {
+  const key = summarySn == null ? null : messageTypingKey(summarySn);
+  const typed = useTypewriter(text, true, key, key);
+  return <p className={`${bubbleClass} whitespace-pre-wrap`}>{typed.text}</p>;
 }
 
 /** 결과 미리보기 카드 */
@@ -178,9 +189,10 @@ export default function ReceiptAnalysisBubble({
 
       {status === 'carded' && receipt.summary && (
         <AiRow avatarPet={avatarPet}>
-          <p className={`${bubbleClass} whitespace-pre-wrap`}>
-            {receipt.summary}
-          </p>
+          <SummaryText
+            text={receipt.summary}
+            summarySn={receipt.savedUntilSn}
+          />
         </AiRow>
       )}
 
@@ -203,18 +215,18 @@ export default function ReceiptAnalysisBubble({
             <p>{FAILURE[failure].message}</p>
           </div>
           {status === 'failed' && (
-          <div className="flex gap-2">
-            <button type="button" className={primaryClass} onClick={onRetry}>
-              다시 올리기
-            </button>
-            <button
-              type="button"
-              className={secondaryClass}
-              onClick={onManualInput}
-            >
-              직접 입력
-            </button>
-          </div>
+            <div className="flex gap-2">
+              <button type="button" className={primaryClass} onClick={onRetry}>
+                다시 올리기
+              </button>
+              <button
+                type="button"
+                className={secondaryClass}
+                onClick={onManualInput}
+              >
+                직접 입력
+              </button>
+            </div>
           )}
         </AiRow>
       )}
