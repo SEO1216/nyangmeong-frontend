@@ -2,11 +2,14 @@
 
 ## 지금 하는 것
 
-끝남: SCR-AIM-012 새로고침·다시 열기 뒤 처리 전 확인 카드 되살리기 — 방별 가장 최근 묶음의 처리 전 카드를 sessionStorage에 보관하고 방을 열면 되살림(2026-11-30 검증 통과 2회차·사람 확인)
+끝남: SCR-AIM-005 못 알아들은 답에 메뉴 칩·자주 묻는 질문 보기 되살리기 — 실패 판정을 글 비교 대신 마지막 실패 AI 메시지 번호(sessionStorage)로(2026-11-30 검증 통과 1회차·사람 확인)
 
 ## 다음에 할 것
 
-- 버그(발표준비 세션 전달 2026-11-30, SCR-AIM-005 매칭 실패 폴백): AI가 못 알아들었을 때(intent FALLBACK) 메뉴 칩과 2회 연속 실패 [자주 묻는 질문 보기](FN-AIM-005-05)가 안 나옴. 재현: 새 대화에서 "ㅁㄴㅇㄹ ㅋㅋ"·"qwer zxcv" 두 번 → 일반 AI 말풍선("말씀을 잘 알아듣지 못했어요…"·"뜻을 알 수 없는 입력이라…")만. 원인: `features/ai/chat/ConversationMessages.jsx` `renderMessage`가 실패 말풍선(`FallbackBubble`)을 `message.cnvrsCn === FALLBACK_MESSAGE` 글 비교로만 그림, ai 서버는 2026-11-28부터 decline 때 LLM이 쓴 안내 글을 저장(ai `app/chat/service.py` `reply_fallback`)해 비교가 늘 거짓. 연속 실패 횟수(`AiChatScreen` intent FALLBACK → sessionStorage)는 정상. 고칠 방향(안): 방금 받은 턴은 intent로 판정, 저장된 메시지를 다시 그릴 때는 메시지에 실패 표시가 필요할 수 있어 ai 계약 확인(ai 저장소 규칙상 계약 변경은 백엔드 PR과 함께). 다음 /start에서 기획
+- 연결 남음: SCR-AIM-005 뜻 모를 입력 FALLBACK(ai 몫, ai-38에 전달 2026-11-30) — 사람 확인에서 "ㅁㄴㅇㄹ ㅋㅋ"·"qwer zxcv"가 intent SEARCH로 와 칩이 안 나옴(검증 8001에서도 성공 답 뒤 4번 중 4번). 추정 원인: ai 바로 답 경로(`app/chat/service.py` `_scope_out`)가 범위 밖일 때만 FALLBACK. 방 1588은 AI 글이 "[decline 도구 호출]" 그대로 저장됨. ai가 FALLBACK을 주면 프론트는 그대로 칩·FAQ 안내를 보임(계약 변경 없음). 고쳤다고 알리면 5180·8001로 칩만 다시 본다
+- SCR-AIM-005 검증 데이터 정리(8081 공용 DB, tester, 대화창 ⋮ 삭제): AI 대화방 1587·1588
+- SCR-AIM-005 참고(판정 밖): 실패 말풍선은 Markdown·글자 펼침 없이 글 그대로(`FallbackBubble`, 전부터). 사진·영수증 턴은 실패 횟수를 초기화하지 않아 실패 → 사진 → 실패도 2회 연속으로 셈(전부터)
+- 참고: 이번 검증 캡처가 같은 날 SCR-AIM-005 캡처로 저장됨
 - 연결 남음: SCR-AIM-012 처리 전 카드 서버 저장(ai 몫, 사람 결정 2026-11-30 "추후에 ai 서버에서 저장하는 게 맞다") — ai가 카드를 메시지와 함께 저장하고 방 상세 조회에 실어 주면 다른 창·기기에서도 되살림. 들어가면 프론트는 `features/ai/chat/pendingCards.js`를 빼고 `useActionCards` `restore`를 서버 값으로. 지금은 같은 탭 sessionStorage(창을 닫으면 사라짐, 이어 가기 토큰 없이 되살려 agent-continue 안 부름, 붙인 사진은 다시 올림)
 - SCR-AIM-012 카드 되살리기 사람이 고치는 문서: AI매니저 기능명세서 v0.16 FN-AIM-012-16 끝 문장 "카드는 서버에 저장하지 않으므로 이전 대화를 다시 열거나 새로고침하면 버튼 없이 요약 글만 보인다" → "처리 전 카드(가장 최근 묶음)는 같은 창에서 새로고침하거나 대화를 다시 열면 되살린다(창을 닫으면 요약 글만)", 화면설계서 v0.15 SCR-AIM-012 같은 문구
 - SCR-AIM-012 카드 되살리기 팀 알림(PR 본문, 모두): AI 대화창이 처리 전 확인 카드를 `sessionStorage` `aiPendingCards:<mbrSn>:<방번호>`에 보관(카드 값·자리만, 토큰·파일 없음). 방을 지우면 지움
