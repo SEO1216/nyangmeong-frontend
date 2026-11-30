@@ -15,7 +15,10 @@ import ImageIntentBubble from '@/features/ai/chat/ImageIntentBubble';
 import CheckupPdfBubble from '@/features/ai/chat/CheckupPdfBubble';
 import LesionAnalysisBubble from '@/features/ai/chat/LesionAnalysisBubble';
 import CheckupCreateCard from '@/features/ai/chat/CheckupCreateCard';
-import { buildCheckupCard } from '@/features/ai/chat/checkupCard';
+import {
+  RECEIPT_CHECKUP_TOOL,
+  buildCheckupCard,
+} from '@/features/ai/chat/checkupCard';
 import { CHECKUP_TYPES } from '@/features/health/scheduleTypes';
 import ReceiptResultStep from '@/features/health/diary/ReceiptResultStep';
 import { useMyPets } from '@/features/health/queries';
@@ -220,7 +223,15 @@ export default function AiChatScreen({
   const answer = useAnswerStream();
   /** 영수증 파일 고르기 창 */
   const fileInputRef = useRef(null);
+  /** 대화로 검진기록을 등록한 영수증 번호(AI 카드·[직접 입력] 카드 모두): 실패 말풍선의 [직접 입력]을 거둔다 */
+  const registeredRecptSns = actions.actionCards
+    .filter(
+      (item) =>
+        item.status === 'done' && item.card.tool === RECEIPT_CHECKUP_TOOL,
+    )
+    .map((item) => Number(item.input.recptSn));
   const receipt = useChatReceipt({
+    registeredRecptSns,
     onSaved: ({ aiCnvrsRoomSn }) => {
       setFirstMessage(null);
       setSelectedRoomSn(aiCnvrsRoomSn);

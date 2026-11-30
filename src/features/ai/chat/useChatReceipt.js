@@ -24,8 +24,13 @@ const RESULT_BY_FAILURE = {
  * - 인식 성공은 receipt-card로 요약 + 영수증 저장 확인 카드(onCard, 추가-3). 카드를 못 만들거나 오류면 미리보기 카드([확인 후 저장] 모달)
  * - 결과 카드 [취소]는 저장 안 함
  * - 이 말풍선이 사진·글을 같이 보여 주므로, 떠 있는 동안 afterMsgSn 뒤 저장 메시지(사진 턴 ~ 요약)는 화면에서 숨김
+ * - registeredRecptSns: 대화로 검진기록을 등록한 영수증 번호. 실패 말풍선의 영수증이 들어 있으면 [직접 입력]을 거둔다('manual')
  */
-export default function useChatReceipt({ onSaved, onCard }) {
+export default function useChatReceipt({
+  onSaved,
+  onCard,
+  registeredRecptSns = [],
+}) {
   const analyze = useAnalyzeChatReceipt();
   const saveResult = useSaveReceiptResult();
   const saveCard = useSaveReceiptCard();
@@ -35,7 +40,14 @@ export default function useChatReceipt({ onSaved, onCard }) {
   /** 지금 말풍선의 번호: 지난 분석의 응답이 새 말풍선을 고치지 않게 */
   const idRef = useRef(0);
   /** { id, file, text, previewUrl, aiCnvrsRoomSn, afterMsgSn, pet, status, result, failure, savedUntilSn, summary } */
-  const [receipt, setReceipt] = useState(null);
+  const [stored, setStored] = useState(null);
+  /** 말로 등록한 영수증이면 [직접 입력]을 누른 것과 같이 본다(같은 영수증 두 번 등록은 409) */
+  const isRegistered =
+    stored?.status === 'failed' &&
+    stored.result?.recptSn != null &&
+    registeredRecptSns.includes(Number(stored.result.recptSn));
+  const receipt = isRegistered ? { ...stored, status: 'manual' } : stored;
+  const setReceipt = setStored;
   /**
    * 'choosing' | 'analyzing' | 'carding'(저장 카드 받는 중) | 'carded'(요약 + 저장 카드) | 'result'(미리보기)
    * | 'failed' | 'manual'(실패 뒤 [직접 입력] 카드를 띄움) | 'cancelled' | 'dismissed'
@@ -63,10 +75,10 @@ export default function useChatReceipt({ onSaved, onCard }) {
   const update = (id, patch) =>
     setReceipt((prev) => (prev?.id === id ? { ...prev, ...patch } : prev));
 
-  /** 분석 결과를 대화 이력에 저장 */
-  const save = (target, result, ocr) =>
+  /** 분석 결과를 대화 이력에 저장: recptSn은 영수증을 만든 실패일 때만 */
+  const save = (target, result, ocr, recptSn) =>
     saveResult.mutate(
-      { aiCnvrsRoomSn: target.aiCnvrsRoomSn, result, ocr },
+      { aiCnvrsRoomSn: target.aiCnvrsRoomSn, result, ocr, recptSn },
       {
         onSuccess: ({ aiCnvrsRoomSn, messages }) => {
           update(target.id, {
@@ -134,7 +146,12 @@ export default function useChatReceipt({ onSaved, onCard }) {
           /** 추출 0건도 영수증은 만들어짐: 직접 입력에 recptSn 전달 */
           if (isEmptyOcr(result.ocr)) {
             update(target.id, { status: 'failed', failure: 'empty', result });
-            return save(target, RESULT_BY_FAILURE.empty);
+            return save(
+              target,
+              RESULT_BY_FAILURE.empty,
+              undefined,
+              result.recptSn,
+            );
           }
           update(target.id, { status: 'carding', result });
           card(target, result);

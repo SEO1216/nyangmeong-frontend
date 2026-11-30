@@ -213,12 +213,18 @@ export const analyzeChatReceipt = ({ file, petSn, signal }) =>
 /**
  * 대화창 영수증 결과 이력 저장 (POST /ai/conversations/{aiCnvrsRoomSn}/receipt-result)
  * - result: RECOGNIZED·FAILED·ERROR·CANCELED, 병원명·검진일·금액은 RECOGNIZED일 때만
+ * - recptSn: 분석이 영수증을 만든 실패(추출 0건 FAILED)의 영수증 번호. AI가 말로 검진기록 등록(draft_receipt_checkup)에 쓴다
  * - 방과 사진 메시지는 image-intent가 이미 저장했으므로 함께 보낸 글(cnvrsCn)은 보내지 않는다
  * - 응답: 저장한 메시지(AI 요약)
  */
-export const saveReceiptResult = async ({ aiCnvrsRoomSn, result, ocr }) => {
+export const saveReceiptResult = async ({
+  aiCnvrsRoomSn,
+  result,
+  ocr,
+  recptSn,
+}) => {
   touchConversation(aiCnvrsRoomSn);
-  let body = { result };
+  let body = { result, ...(recptSn != null && { recptSn }) };
   if (result === 'RECOGNIZED') {
     const { hsptlNm, ckupYmd, recptAmt } = ocr;
     body = { ...body, hsptlNm, ckupYmd, recptAmt };
