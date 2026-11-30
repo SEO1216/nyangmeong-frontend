@@ -1,6 +1,5 @@
 import { aiApi, aiStream, api } from '@/api/axios';
 import { IS_DEV } from '@/api/env';
-import { addDays, diffDays, getYmdOf } from '@/utils/formatDate';
 
 /**
  * 대화 생성·목록·상세·삭제와 메시지 전송(판정·답변 SSE)은 Python AI 서버(/ai/conversations, ai 저장소 docs/api/chat.md)
@@ -290,34 +289,6 @@ export const saveCheckupCard = async ({
   };
 };
 
-/** 건강기록 병원 일정 종류(HLTG, 케어 캘린더) */
-const HOSPITAL_SCHEDULE = 'HLTC0057';
-const NEAR_SCHEDULE_DAYS = 7;
-
-/**
- * 대화창 검진기록 만들기: 가까운 예정 병원 일정 1건 (GET /api/pets/{petSn}/care-schedules, JAJ)
- * - 건강 일지 검진기록 추가(FN-HLT-002-46)와 같은 규칙: 같은 날 병원 일정이 있으면 서버가 연결하므로 null,
- *   없으면 앞뒤 7일 안의 검진기록 없는 병원 일정 중 가장 가까운 것(거리가 같으면 먼저 등록된 일정)
- */
-export const findChatNearSchedule = async ({ petSn, ckupYmd }) => {
-  const schedules = await api.get(`/pets/${petSn}/care-schedules`, {
-    params: {
-      fromYmd: addDays(ckupYmd, -NEAR_SCHEDULE_DAYS),
-      toYmd: addDays(ckupYmd, NEAR_SCHEDULE_DAYS),
-      schdlKndCd: HOSPITAL_SCHEDULE,
-    },
-  });
-  const distance = (schedule) =>
-    Math.abs(diffDays(ckupYmd, getYmdOf(schedule.schdlDt)));
-  if (schedules.some((schedule) => distance(schedule) === 0)) return null;
-  return (
-    schedules
-      .filter((schedule) => schedule.ckupRcdCnt === 0)
-      .sort((a, b) => distance(a) - distance(b) || a.schdlSn - b.schdlSn)[0] ??
-    null
-  );
-};
-
 /**
  * 검사 수치 확인 카드의 검진기록 목록 (GET /api/pets/{petSn}/checkups, JAJ, 최신 순 PageResponse)
  * - 다른 도메인 함수는 import 하지 않아 따로 둔다. 카드에서 고를 만큼만 받는다
@@ -369,14 +340,6 @@ export const getChatBreeds = (petSeCd) =>
  */
 export const saveChatEquippedImage = ({ pixelCharSn, itemSns }) =>
   aiApi.post(`/characters/${pixelCharSn}/equipped-image`, { itemSns });
-
-/**
- * 대화창 검진기록 만들기 (POST /api/pets/{petSn}/checkups, JAJ)
- * - body: ckupYmd·hsptlNm·ckupTypeCd·ckupCn·ckupMemoCn, schdlSn이 있으면 그 일정을 검진일로 옮겨 연결
- * - 응답: 저장한 검진기록({ petSn, ckupRcdSn, … })
- */
-export const createChatCheckup = ({ petSn, body }) =>
-  api.post(`/pets/${petSn}/checkups`, body);
 
 /**
  * 대화창에서 분석한 영수증 인식 결과 (GET /api/receipts/{recptSn}?petSn=, Spring)

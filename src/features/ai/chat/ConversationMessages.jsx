@@ -215,6 +215,11 @@ export default function ConversationMessages({
             hasActions={message.aiCnvrsMsgSn === lastSn}
             hasFaqGuide={fallbackCount >= FAQ_FAIL_COUNT}
             avatarPet={avatarPet}
+            isTyping={
+              message.aiCnvrsMsgSn === lastSn && isRecent(message.regDt)
+            }
+            memoKey={messageTypingKey(message.aiCnvrsMsgSn)}
+            revealKey={messageTypingKey(message.aiCnvrsMsgSn)}
           />
         </li>
       );

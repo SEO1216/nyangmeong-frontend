@@ -1,11 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { healthKeys } from '@/features/health/queries';
 import {
   analyzeChatLabPdf,
   analyzeEye,
   analyzeSkin,
-  createChatCheckup,
-  findChatNearSchedule,
   getChatCheckups,
   getChatObservationItems,
   getChatBreeds,
@@ -35,7 +32,6 @@ export const aiKeys = {
   list: (petSn) => ['ai', 'conversations', 'list', petSn],
   detail: (aiCnvrsRoomSn) => ['ai', 'conversations', 'detail', aiCnvrsRoomSn],
   receipt: (recptSn, petSn) => ['ai', 'receipts', recptSn, petSn],
-  checkups: ['ai', 'checkups'],
   checkupList: (petSn) => ['ai', 'checkups', petSn],
   observationItemList: (petSn) => ['ai', 'observation-items', petSn],
   /** 반려동물 쓰기 확인 카드의 이름 조회: 카드 실행이 성공하면 모두 다시 읽는다 */
@@ -261,25 +257,6 @@ export const useSaveLesionCard = () => {
       return queryClient.invalidateQueries({
         queryKey: aiKeys.detail(aiCnvrsRoomSn),
       });
-    },
-  });
-};
-
-/** 대화창 검진기록 만들기: 가까운 예정 병원 일정 */
-export const useFindChatNearSchedule = () =>
-  useMutation({ mutationFn: findChatNearSchedule });
-
-/** 대화창 검진기록 만들기: 건강기록 검진·일정·케어리스트 캐시 갱신 */
-export const useCreateChatCheckup = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: createChatCheckup,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: healthKeys.checkups });
-      queryClient.invalidateQueries({ queryKey: healthKeys.schedules });
-      queryClient.invalidateQueries({ queryKey: healthKeys.careItems });
-      queryClient.invalidateQueries({ queryKey: aiKeys.checkups });
     },
   });
 };
