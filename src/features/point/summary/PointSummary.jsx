@@ -9,14 +9,23 @@ import { formatSignedPoint, getPercent } from '../shared/pointFormat';
 const STAT =
   'flex min-w-0 flex-col gap-2 border-l border-line-soft px-5 py-5 text-left first:border-l-0 hover:bg-surface-2 max-[760px]:gap-1 max-[760px]:px-3 max-[760px]:py-3 max-[400px]:px-2 min-[760px]:max-[780px]:px-4';
 
-function Stat({ icon, label, value, unit, sub, onClick }) {
+// 값 글자 크기: 적립·사용이 다섯 자리 이상이면 세 칸을 같이 줄인다(칸 안쪽 여백 안에 한 줄로 들어오게)
+const VALUE_NORMAL = 'min-[760px]:max-[800px]:text-[24px]';
+const VALUE_BIG =
+  'max-[393px]:text-[15px] min-[760px]:max-[850px]:text-[22px] min-[1200px]:max-[1260px]:text-[22px]';
+
+const isBigAmount = (n) => String(Math.abs(n)).length >= 5;
+
+function Stat({ icon, label, value, unit, sub, big, onClick }) {
   return (
     <button type="button" onClick={onClick} className={STAT}>
       <span className="flex items-center gap-2 whitespace-nowrap text-muted max-[760px]:text-xs [&>svg]:max-[760px]:hidden">
         {icon}
         {label}
       </span>
-      <span className="text-[28px] leading-[1.2] font-bold whitespace-nowrap min-[760px]:max-[800px]:text-[24px] tracking-[-0.02em] text-brand-600 tabular-nums max-[760px]:text-lg">
+      <span
+        className={`text-[28px] leading-[1.2] font-bold whitespace-nowrap ${big ? VALUE_BIG : VALUE_NORMAL} tracking-[-0.02em] text-brand-600 tabular-nums max-[760px]:text-lg`}
+      >
         {value}
         <small className="ml-1 text-base font-semibold text-muted">
           {unit}
@@ -52,6 +61,8 @@ export default function PointSummary({
     );
   if (!point) return null;
 
+  const big = isBigAmount(point.monthEarnPnt) || isBigAmount(point.monthUsePnt);
+
   return (
     <section
       aria-label="포인트 관리 / 케어미션 요약"
@@ -83,6 +94,7 @@ export default function PointSummary({
             value={formatSignedPoint(point.monthEarnPnt).slice(0, -1)}
             unit="P"
             sub={`적립 ${point.monthEarnCnt}건`}
+            big={big}
             onClick={() => onScrollTo('point-history')}
           />
           <Stat
@@ -91,6 +103,7 @@ export default function PointSummary({
             value={formatSignedPoint(-point.monthUsePnt).slice(0, -1)}
             unit="P"
             sub={`아이템 구매 ${point.monthUseCnt}건`}
+            big={big}
             onClick={() => onScrollTo('point-history')}
           />
           <Stat
@@ -103,6 +116,7 @@ export default function PointSummary({
                 ? '오늘 출제된 미션이 없어요'
                 : `${point.todayMsnPetCnt}마리 · ${getPercent(point.todayCmptnMsnCnt, point.todayMsnCnt)}% 완료`
             }
+            big={big}
             onClick={() => onScrollTo('care-mission')}
           />
         </div>
