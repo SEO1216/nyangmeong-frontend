@@ -8,7 +8,11 @@ import ConversationHeader, {
 } from '@/features/ai/chat/ConversationHeader';
 import ConversationMessages from '@/features/ai/chat/ConversationMessages';
 import AnswerBubble from '@/features/ai/chat/AnswerBubble';
-import { LIVE_ANSWER_KEY } from '@/features/ai/chat/useTypewriter';
+import {
+  LIVE_ANSWER_KEY,
+  messageTypingKey,
+  useIsRevealing,
+} from '@/features/ai/chat/useTypewriter';
 import FallbackBubble from '@/features/ai/chat/FallbackBubble';
 import ConversationSidebar from '@/features/ai/chat/ConversationSidebar';
 import ReceiptAnalysisBubble from '@/features/ai/chat/ReceiptAnalysisBubble';
@@ -428,8 +432,8 @@ export default function AiChatScreen({
   };
   /**
    * 첨부 사진 흐름(진료 영수증은 receipt가 이어 받음)
-   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, beforeSn }
-   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호
+   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, replySn, beforeSn }
+   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호, replySn: 판단 안내 AI 메시지 번호
    */
   const [image, setImage] = useState(null);
   /** 이번에 보낸 사진 미리보기: 저장된 사진 메시지 번호 → 주소 */
@@ -444,6 +448,17 @@ export default function AiChatScreen({
   const [pendingAfterSn, setPendingAfterSn] = useState(0);
   /** 선택된 대화의 연속 실패 횟수·마지막 실패 메시지 번호 */
   const [fallback, setFallback] = useState(NO_FALLBACK);
+  /** 사진 판단 안내 글(replySn)이 목록에 나와 다 펼쳐진 뒤에 칩·버튼을 보인다(사람 요청 2026-11-30) */
+  const imageReplySn = image?.replySn ?? null;
+  const isImageReplyRevealing = useIsRevealing(
+    imageReplySn == null ? null : messageTypingKey(imageReplySn),
+  );
+  const isImageReplyWaiting =
+    imageReplySn != null &&
+    (isImageReplyRevealing ||
+      !(conversation?.messages ?? []).some(
+        (message) => message.aiCnvrsMsgSn === imageReplySn,
+      ));
   const isAnswering =
     answer.status === 'waiting' ||
     answer.status === 'streaming' ||
@@ -800,7 +815,12 @@ export default function AiChatScreen({
           }
           setFirstMessage(null);
           setSelectedRoomSn(aiCnvrsRoomSn);
-          updateImage(target.id, { aiCnvrsRoomSn });
+          /** 사진 종류를 알아들음: 매칭 성공으로 보고 연속 실패 횟수 초기화(사람 결정 2026-11-30) */
+          setFallback(resetFallback(aiCnvrsRoomSn));
+          const replySn =
+            messages.findLast((message) => message.roleCd !== AI_ROLE.USER)
+              ?.aiCnvrsMsgSn ?? null;
+          updateImage(target.id, { aiCnvrsRoomSn, replySn });
           goImageKind({ ...target, aiCnvrsRoomSn }, kind);
         },
         onError: (error) => {
@@ -1142,7 +1162,7 @@ export default function AiChatScreen({
                     avatarPet={avatarPet}
                   />
                 )}
-                {image && (
+                {image && !isImageReplyWaiting && (
                   <ImageIntentBubble
                     image={image}
                     pets={pets ?? []}
