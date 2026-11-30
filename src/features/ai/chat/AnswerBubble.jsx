@@ -53,6 +53,7 @@ const stepText = ({ label, kind }) =>
  * AI 답변 말풍선
  * - isTyping: 글을 앞에서부터 펼친다(이번에 받은 답변). 지난 메시지는 false로 바로 전체
  * - 펼치는 동안에는 아래 버튼(바로가기·다시 생성)을 숨긴다
+ * - revealKey: 펼치는 동안 알릴 키(이 글 뒤 확인 카드를 다 펼칠 때까지 숨김)
  * - memoKey: 저장 메시지 키. 이 창에서 한 번 펼친(또는 답변 말풍선으로 본) 메시지는 방을 다시 열어도 바로 전체
  * - step: 첫 글자 전 에이전트 진행 { label, kind }, label이 비면 점 세 개
  */
@@ -65,10 +66,11 @@ export default function AnswerBubble({
   avatarPet,
   isTyping = true,
   memoKey = null,
+  revealKey = null,
   step = null,
 }) {
   const openMain = useOpenMain();
-  const typed = useTypewriter(text, isTyping, memoKey);
+  const typed = useTypewriter(text, isTyping, memoKey, revealKey);
   const { body, note } = splitNote(typed.text);
 
   return (
