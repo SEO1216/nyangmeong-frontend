@@ -7,16 +7,16 @@ import { usePointBalance } from '../queries';
 import { formatSignedPoint, getPercent } from '../shared/pointFormat';
 
 const STAT =
-  'flex min-w-0 flex-col gap-2 border-l border-line-soft px-5 py-5 text-left first:border-l-0 hover:bg-surface-2 max-[760px]:gap-1 max-[760px]:px-3 max-[760px]:py-3';
+  'flex min-w-0 flex-col gap-2 border-l border-line-soft px-5 py-5 text-left first:border-l-0 hover:bg-surface-2 max-[760px]:gap-1 max-[760px]:px-3 max-[760px]:py-3 max-[400px]:px-2 min-[760px]:max-[780px]:px-4';
 
 function Stat({ icon, label, value, unit, sub, onClick }) {
   return (
     <button type="button" onClick={onClick} className={STAT}>
-      <span className="flex items-center gap-2 text-muted max-[760px]:text-xs max-[760px]:whitespace-nowrap [&>svg]:max-[760px]:hidden">
+      <span className="flex items-center gap-2 whitespace-nowrap text-muted max-[760px]:text-xs [&>svg]:max-[760px]:hidden">
         {icon}
         {label}
       </span>
-      <span className="text-[28px] leading-[1.2] font-bold tracking-[-0.02em] text-brand-600 tabular-nums max-[760px]:text-lg">
+      <span className="text-[28px] leading-[1.2] font-bold whitespace-nowrap min-[760px]:max-[800px]:text-[24px] tracking-[-0.02em] text-brand-600 tabular-nums max-[760px]:text-lg">
         {value}
         <small className="ml-1 text-base font-semibold text-muted">
           {unit}
@@ -61,7 +61,7 @@ export default function PointSummary({
         <span className="size-2 rounded-full bg-brand-500" aria-hidden="true" />
         {formatDate(todayYmd)} 기준
       </p>
-      <div className="grid gap-4 min-[1100px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <div className="grid gap-4 min-[1200px]:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
         <div className="flex items-center gap-5 rounded-modal border border-brand-100 bg-white px-6 py-5">
           <span className="grid size-14 shrink-0 place-items-center rounded-card bg-warn-soft text-warn">
             <b className="text-[28px] leading-none" aria-hidden="true">
