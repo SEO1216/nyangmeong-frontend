@@ -26,7 +26,7 @@ export const SUB_MENUS = {
     pixel: cmuHead,
     items: [
       { label: '펫이야기', to: PATHS.COMMUNITY },
-      { label: '우리동네 펫돌봄', to: PATHS.COMMUNITY_PETCARE },
+      { label: '펫돌봄', to: PATHS.COMMUNITY_PETCARE },
       { label: '실종센터', to: PATHS.COMMUNITY_MISSING },
       { label: '펫뉴스', to: PATHS.COMMUNITY_NEWS },
     ],
