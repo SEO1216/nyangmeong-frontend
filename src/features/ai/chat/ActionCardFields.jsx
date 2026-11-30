@@ -62,6 +62,8 @@ import {
 const LABEL_CLASS = 'text-sm leading-[22px] text-subtle';
 const VALUE_CLASS = 'min-w-0 break-words text-base leading-6 text-ink';
 const MISSING = '입력해 주세요';
+/** 칩·드롭다운으로 고르는 빈 칸(코드·예/아니요·값 목록) */
+const PICK_MISSING = '골라 주세요';
 /** 사진 칸만 빈 채로 확인 말("등록해 줘")이 왔을 때 */
 const PHOTO_FIRST = '사진을 올려야 등록돼요';
 /** 프로필 사진 카드는 등록이 아니라 수정이라 사진 안내를 따로 둔다 */
@@ -273,7 +275,7 @@ function ArrayItems({
                   />
                   {isMissing && (
                     <span className="text-sm leading-[22px] text-danger">
-                      {MISSING}
+                      {editableMissingText(itemParam)}
                     </span>
                   )}
                 </div>
@@ -627,6 +629,17 @@ function DateTimeInput({
 }
 
 /** 카드에서 바로 채우는 칸(추가-1): 코드·참거짓은 칩, 날짜·일시는 날짜 입력, 글·숫자는 입력칸 */
+/** 카드에서 고르는 칸인지: 코드·예/아니요·값 목록(EditableValue가 칩·드롭다운으로 그림) */
+const isPickParam = (param) =>
+  isValueList(param) ||
+  param.type === 'code' ||
+  param.type === 'boolean' ||
+  hasValues(param);
+
+/** 입력 칸 밑 빈 칸 안내: 고르는 칸은 "골라 주세요", 나머지는 "입력해 주세요" */
+const editableMissingText = (param) =>
+  isPickParam(param) ? PICK_MISSING : MISSING;
+
 function EditableValue({
   card,
   field,
@@ -1017,7 +1030,7 @@ export default function ActionCardFields({
                 />
                 {isMissing && (
                   <span className="text-sm leading-[22px] text-danger">
-                    {MISSING}
+                    {editableMissingText(param)}
                   </span>
                 )}
               </div>
