@@ -682,7 +682,7 @@ export default function CareForm({
                   className="min-h-8"
                 >
                   <span>
-                    <b>(필수)</b> 우리동네 펫돌봄 이용수칙에 따라 반려동물 정보,
+                    <b>(필수)</b> 펫돌봄 이용수칙에 따라 반려동물 정보,
                     대략적인 장소, 비용이 게시글에 공개되는 것에 동의해요
                   </span>
                 </Checkbox>

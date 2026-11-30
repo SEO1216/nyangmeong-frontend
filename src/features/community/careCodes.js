@@ -9,7 +9,7 @@ export {
 } from './missingCodes';
 
 /**
- * [우리동네 펫돌봄 코드·목록]
+ * [펫돌봄 코드·목록]
  * - 공통코드 값(PCAG01 모집상태·PCAG02 비용단위·PCAG03 돌봄형태)과 반려견 크기(SMALL·MEDIUM·LARGE)는 백엔드 값
  */
 export const RCRT_STTS = {
