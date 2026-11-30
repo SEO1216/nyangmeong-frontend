@@ -27,6 +27,12 @@ import FieldError from '@/components/FieldError';
 const SERVER_FIELDS = { rcdDt: 'time', rcdNvl: 'value', crsdSttsCd: 'value' };
 const SERVER_FIELD_PATTERN = /^values\[(\d+)\]\.(\w+)$/;
 
+/** 서버 저장 실패 안내 (※신규 정책, 2026-11-30 저장 실패 안내): 칸 안내가 있는 실패 / 없는(서버·네트워크) 실패 */
+const SAVE_FAILED_FIELDS_MESSAGE =
+  '입력한 기록을 하나도 저장하지 못했어요. 안내가 표시된 칸을 고친 뒤 다시 등록해 주세요.';
+const SAVE_FAILED_RETRY_MESSAGE =
+  '입력한 기록을 하나도 저장하지 못했어요. 잠시 뒤 다시 등록해 주세요.';
+
 /** 배변 상태 「선택 안 함」 값: 이 값이면 등록 대상이 아님 */
 const NO_STOOL = '';
 
@@ -64,6 +70,8 @@ const getValueError = (typeCd, value, petBdwg) => {
  *   [등록하기] 순간에도 현재 시각으로 다시 봄 (※신규 정책, 2026-11-25)
  * - [등록하기]: bulk API 한 번(하나라도 틀리면 아무것도 저장 안 됨). 성공하면 닫힘(연속 입력 없음).
  *   400 칸별 오류(values[번호].칸)는 보낸 줄의 그 칸 아래, 칸 없는 오류는 푸터 위 한 줄. 그 줄을 고치면 서버 오류를 걷음
+ *   서버 요청이 실패하면 푸터 위 한 줄에 「하나도 저장하지 못했어요」 안내(칸 안내 있으면 「칸을 고친 뒤」, 서버·네트워크 오류면 「잠시 뒤」). 칸에 못 붙인 서버 문구는 뒤에 이어 보임.
+ *   화면 검사로 [등록하기]가 잠긴 동안은 숨기고, 다시 [등록하기]를 누르면 지움 (※신규 정책, 2026-11-30 저장 실패 안내)
  * - 열릴 때 initialTypeCd 줄(없으면 첫 줄) 값 칸에 포커스
  * - petBdwg: 선택된 반려동물의 프로필 체중(kg). 음수량·식사량 1회 상한 계산용 (※신규 정책)
  * - 대시보드에서 고른 매일 기록만 줄로 보임 (※신규 정책, D11). widgetIds가 null(고른 적 없음)이면 5종 모두 켜진 것으로 봄
@@ -84,6 +92,8 @@ export default function TodayRecordForm({
   /** 서버 칸별 오류: { [typeCd]: { time?, value? } } */
   const [serverErrors, setServerErrors] = useState({});
   const [formError, setFormError] = useState(null);
+  /** 서버 요청이 실패했을 때만 켬: null(아님) / 'fields'(칸 안내 있음) / 'retry'(칸 안내 없음) (※신규 정책, 2026-11-30 저장 실패 안내) */
+  const [saveFailed, setSaveFailed] = useState(null);
   const bulkCreate = useBulkCreateDailyRecords();
   const saveWidgets = useSaveHealthWidgets();
   /** 다시 그리기만 한다: 시각 검사는 그릴 때마다 현재 시각으로 하므로, 등록 순간 검사 결과를 화면에 맞춘다 */
@@ -164,6 +174,12 @@ export default function TodayRecordForm({
   const hasError = lines.some((line) => line.hasError);
   const hasFutureTime = lines.some((line) => line.isFuture);
   const canSubmit = filledLines.length > 0 && !hasError;
+  const saveFailedMessage =
+    hasError || saveFailed == null
+      ? null
+      : saveFailed === 'fields'
+        ? SAVE_FAILED_FIELDS_MESSAGE
+        : SAVE_FAILED_RETRY_MESSAGE;
 
   /** 지금 이후 시각 안내 중에는 시간이 흘러 그 시각이 되면 안내를 걷고 [등록하기]를 켠다 */
   useEffect(() => {
@@ -200,6 +216,7 @@ export default function TodayRecordForm({
     }
     setServerErrors({});
     setFormError(null);
+    setSaveFailed(null);
     const sentTypeCds = filledLines.map((line) => line.type.cd);
     bulkCreate.mutate(
       {
@@ -215,6 +232,7 @@ export default function TodayRecordForm({
       {
         onSuccess: onClose,
         onError: (error) => {
+          setSaveFailed(error.fields ? 'fields' : 'retry');
           if (error.fields) showServerErrors(error, sentTypeCds);
         },
       },
@@ -414,7 +432,12 @@ export default function TodayRecordForm({
           </ul>
         </div>
 
-        {formError && <FieldError>{formError}</FieldError>}
+        {/* 저장 실패 안내 + 칸에 못 붙인 서버 문구. 화면 검사로 버튼이 잠긴 동안(hasError)은 숨김 (※신규 정책, 2026-11-30 저장 실패 안내) */}
+        {(saveFailedMessage || formError) && (
+          <FieldError>
+            {[saveFailedMessage, formError].filter(Boolean).join(' ')}
+          </FieldError>
+        )}
       </form>
     </Modal>
   );
