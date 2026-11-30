@@ -26,6 +26,7 @@ import {
   saveActionResult,
   saveCheckupCard,
   saveLesionCard,
+  saveReceiptCard,
   saveReceiptResult,
 } from './api';
 
@@ -304,6 +305,21 @@ export const useSaveReceiptResult = () => {
 
   return useMutation({
     mutationFn: saveReceiptResult,
+    onSuccess: ({ aiCnvrsRoomSn }) => {
+      queryClient.invalidateQueries({ queryKey: aiKeys.lists });
+      queryClient.invalidateQueries({
+        queryKey: aiKeys.detail(aiCnvrsRoomSn),
+      });
+    },
+  });
+};
+
+/** 대화창 영수증 저장 카드(receipt-card): 요약 메시지가 붙은 대화 목록·상세 갱신 */
+export const useSaveReceiptCard = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: saveReceiptCard,
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
       queryClient.invalidateQueries({

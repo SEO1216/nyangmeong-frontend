@@ -34,6 +34,11 @@ export const ACTION_FIELD_NAMES = {
   expndAmt: '금액(원)',
   dtlMttr: '상세 내용',
   expndPlcusNm: '사용처',
+  /** 영수증 저장 카드(draft_receipt_save) 반려동물별 줄 */
+  pets: '반려동물별 기록',
+  amt: '금액',
+  expenseYn: '가계부 기록',
+  drugs: '처방약',
   /** 지출 여러 건·조건 전체 삭제(2026-11-27) */
   expndSn: '지출',
   expectedCnt: '삭제할 건수',
