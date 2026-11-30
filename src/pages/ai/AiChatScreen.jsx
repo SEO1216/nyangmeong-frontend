@@ -8,6 +8,7 @@ import ConversationHeader, {
 } from '@/features/ai/chat/ConversationHeader';
 import ConversationMessages from '@/features/ai/chat/ConversationMessages';
 import AnswerBubble from '@/features/ai/chat/AnswerBubble';
+import { LIVE_ANSWER_KEY } from '@/features/ai/chat/useTypewriter';
 import FallbackBubble from '@/features/ai/chat/FallbackBubble';
 import ConversationSidebar from '@/features/ai/chat/ConversationSidebar';
 import ReceiptAnalysisBubble from '@/features/ai/chat/ReceiptAnalysisBubble';
@@ -107,9 +108,7 @@ const RESULT_DONE = 'DONE';
 /** 빈 칸 빼기: ai는 규칙 밖 값이면 400 */
 const compact = (values) =>
   Object.fromEntries(
-    Object.entries(values).filter(
-      ([, value]) => value != null && value !== '',
-    ),
+    Object.entries(values).filter(([, value]) => value != null && value !== ''),
   );
 
 /** [확인 후 저장] 저장의 결과 줄: 반려동물 줄은 번호·검진 종류·가계부 금액만 */
@@ -1078,6 +1077,7 @@ export default function AiChatScreen({
                     text={answer.text}
                     shortcuts={answer.shortcuts}
                     step={answer.step}
+                    revealKey={LIVE_ANSWER_KEY}
                     onRetry={() => handleAnswerAgain()}
                     avatarPet={avatarPet}
                     onRegenerate={() =>
