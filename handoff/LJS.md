@@ -2,11 +2,26 @@
 
 ## 지금 하는 것
 
-SCR-AIM-012 AI 일정 생성 확인 · ai 새 도구 ③ 실제 대화 연결 — 끝남(2026-11-27, 검증 3회차 확인 못 함 있음(연결 남음만)·사람 확인). 지출 여러 건·조건 삭제(409 포함)·알림 설정·반려동물 삭제·초대 삭제·연동 해제·튜토리얼 봤음 카드를 실제 대화로 봄. 칸 0개 카드는 칸 목록을 그리지 않고, 필수 아닌 빈 반려동물 칸은 줄을 숨김(`ActionCardFields.jsx`)
+SCR-AIM-012 AI 일정 생성 확인 · 영수증 검진기록 카드 저장 성공 연결 — 기획(승인 전), 시작 2026-11-28 13:09. 고른 근거: "다음에 할 것" 맨 위(연결 남음)
+
+- 기준: AI매니저_기능명세서_v0.16_20261125(FN-AIM-012-05·06·07·13 걸침), AI매니저_화면설계서_v0.15_20261125 SCR-AIM-012. 디자인: 해당 없음(기존 확인 카드 모양 그대로, 새 UI 없음)
+- FN-AIM-012-05·13 `draft_receipt_checkup` 저장 성공: 바꿀 파일 없음(예상 — 카드 그리기·실행·409 실패 결과 줄은 직전 마일스톤에서 확인됨). 부를 API: AI 서버 `/ai/chat` SSE와 `action-result`(LJS ai), Java 영수증 검진기록 저장(카드 `endpoint` 그대로). 프론트 고칠 곳이 나오면 `### 추가 요청`에 먼저 적는다
+  - 완료 조건 `명령:` `yarn -s lint`, `yarn -s build` 종료 코드 0
+  - 완료 조건 `화면:` 5180(검증용 AI 8001·Java 8081)에서 저장 전 영수증이 있는 계정으로 "그 영수증으로 검진기록 만들어 줘" → `draft_receipt_checkup` 카드 → 확인 말 → `action-result` 200 → 결과 줄 "✔ 영수증 검진기록 등록"이 보이고, 케어 캘린더·검진기록에 그 기록이 있다
+- 기다리는 것: ai 쪽 결정(아래 "근본 원인"의 고칠 곳 셋 중 하나). 2026-11-29 ai origin/develop(0f2f8c7)에도 `draft_receipt_checkup` 설명은 11-27(73d6b99) 그대로이고, ai 핸드오프·마일스톤에 이 일이 다음 작업으로 적혀 있지 않음
+- 결정(사람 2026-11-28): `진행`으로 두고 ai 쪽이 고쳐지면 승인한다
+- 이 카드는 대화창 영수증 저장에 필요하지 않음: 인식 성공은 `receipt-card`(`draft_receipt_save` = `POST /api/receipts/{recptSn}/save`, 검진기록·가계부 함께), 인식 실패는 실패 말풍선 [직접 입력](`ReceiptAnalysisBubble.jsx`) → 본창 `건강 일지?checkup=manual&recptSn=`(`AiChatScreen.jsx` `manualCheckupPath`) → `CheckupModal`이 `recptSn`이 있으면 `POST /api/receipts/{recptSn}/checkups`, 없으면(시간 초과·오류) 연결 없는 일반 검진기록. 이 카드는 같은 API를 말로 하는 길일 뿐
+- 근본 원인(2026-11-30 확인):
+  1. Java `POST /api/receipts/{recptSn}/checkups`(`draft_receipt_checkup`)는 "영수증 인식 실패 뒤 [직접 입력] 검진기록 등록"(FN-HLT-002-31) — 아직 저장 전인 영수증만 받고, 저장완료 영수증은 409 `RECEIPT_ALREADY_SAVED`
+  2. ai `tool_prompts.yaml` 설명은 반대로 "이미 가계부에 있는 영수증으로 검진기록", 번호는 `list_expenses`·`get_receipt` 결과에서 고름 → 가계부에는 저장완료 영수증만 있어 AI 후보가 전부 409 대상
+  3. 설명만 고쳐도 AI는 저장 전 영수증 번호를 얻을 길이 없음: `receipt-result` 요청 칸에 `recptSn`이 없어(ai `ReceiptResultRequest`: result·cnvrsCn·hsptlNm·ckupYmd·recptAmt) 실패한 영수증 번호가 AI 서버에 안 감, 저장 전 영수증 목록 READ도 없음(ai 마일스톤 "`draft_receipt_save` 넘김"과 같은 원인)
+  4. 번호를 알면 상태 판단은 됨: `get_receipt` 응답에 `ocrPrcsSttsCd`(저장완료 포함)가 있으나 설명에 "저장완료면 고르지 않는다" 규칙이 없음
+  - 고칠 곳 후보(ai·프론트가 정함): ① `receipt-result`에 `recptSn`을 실어 보냄(프론트·ai 계약 변경, 바로 앞 실패 영수증만) ② 백엔드에 저장 전 영수증 READ(LJS 백엔드, 지난 실패 영수증까지) ③ 이 도구를 대화 도구 목록에서 뺌([직접 입력] 버튼이 같은 일)
+- 새 의존성: 없음
 
 ## 다음에 할 것
 
-- 연결 남음: SCR-AIM-012 영수증으로 검진기록 카드 `draft_receipt_checkup` 저장 성공 200 (ai 세션: 설명이 `recpt_sn`을 `list_expenses`·`get_receipt` 결과, 곧 이미 저장된 영수증에서만 골라 Java 409 `RECEIPT_ALREADY_SAVED`. 저장 전 영수증이면 "가계부에 먼저 저장" 안내만 하고 카드를 안 줌). 409 → 카드 닫힘·실패 결과 줄은 확인됨. ai가 고치면 5180 실제 대화로 200·결과 줄만 다시 본다
+- 연결 남음: SCR-AIM-012 영수증으로 검진기록 카드 `draft_receipt_checkup` 저장 성공 200 — 근본 원인·고칠 곳 후보는 "지금 하는 것". ai 세션에 넘길 것: 설명이 도구 용도(인식 실패 영수증)와 반대이고, 저장 전 영수증 번호를 AI가 얻을 길이 없음 → ①②③ 중 정하기. 409 → 카드 닫힘·실패 결과 줄은 확인됨. 정해지고 고쳐지면 5180 실제 대화로 200·결과 줄만 다시 본다
 - SCR-AIM-012 ai 새 도구 ③ ai 몫(검증 보고, 판정 밖): ① 조건 삭제 결과 줄 값 되풀이("11-27(금) · 11-27(금) · 3건 · 3 · 11-27(금) · 11-27(금)", targetText 뒤 입력값이 또 붙음) ② 알림 설정 요약 글·결과 줄이 "D7"(값 이름 "7일 전" 아님) ③ 초대 삭제 카드 대상 글 빔(`target_fields` 없음) ④ 영수증 사진 방 제목이 프롬프트 글 그대로("검진기록 제목만 필요하다. 사용자 메시지: …") ⑤ `/ai/receipts` 첫 시도 504
 - SCR-AIM-012 연동 해제 카드 버튼 글: 프론트 `ActionCard.jsx`가 삭제 카드 버튼을 [삭제]로 고정해 `unlink_caregiver`(`verb: 해제`)도 [삭제]. 카드에 동사가 오면 그 글을 쓸지 ai와 맞춘 뒤 정함(위 연동 해제 버그 ③ 확인 말과 같이)
 - SCR-AIM-012 ai 새 도구 ③ 검증 데이터 정리(8081 공용 DB, 대화창 ⋮ 삭제): tester AI 대화방 1110~1150 중 2026-11-27 16:48 이후 검증 방, user0133 1116·1130·1131. tester 튜토리얼 봄 상태 남음(되돌릴 API 없음), 저장 전 영수증 1건·실패 영수증 분석 기록 남음. 지출·반려동물·초대는 검증에서 지워짐, 알림 설정은 D1로 되돌림

@@ -1928,6 +1928,11 @@
 - 결과 (2026-11-27): 검증 3회차 확인 못 함 있음(연결 남음만), 사람 확인. 1회차 검증 서버가 옛 코드(재기동), 2회차 조건 삭제 카드 빈 반려동물 줄 "입력해 주세요" → 숨김. 칸 0개 카드는 칸 목록 안 그림
 - 연결 남음: FN-AIM-012-05·06·07·13 `draft_receipt_checkup` 저장 성공 200 (ai `tool_prompts.yaml` 영수증 번호 고르는 규칙, ai 세션)
 
+## SCR-AIM-012 AI 일정 생성 확인 · 영수증 검진기록 카드 저장 성공 연결 — 진행
+- 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13
+- 기다리는 것: ai `data/tool_prompts.yaml` `draft_receipt_checkup` 영수증 번호 고르는 규칙(ai 세션)
+- 완료 조건: 실제 대화로 저장 전 영수증의 `draft_receipt_checkup` 카드가 뜨고, 실행 뒤 `action-result`가 200이며 결과 줄이 보인다
+
 ## 제외
 - FN-AIM-009-01~27: 화면 담당이 JAJ(milestone.md "화면과 API 담당이 다른 곳" — AIM-009 영수증 결과 규칙, 화면은 SCR-HLT-002)
 - FN-CMU-005를 뺀 커뮤니티 기능 46개: 화면 담당이 KSJ(milestone.md 담당 표 "커뮤니티(CMU, CMU-005 제외)", 목록은 `milestones/KSJ.md`)
