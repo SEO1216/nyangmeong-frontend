@@ -84,9 +84,33 @@ export const requiredFields = (card, input) => {
   return [...new Set(fields)];
 };
 
-/** 빈 필수·조건부 필수 칸: 값이 바뀔 때마다 다시 판정 */
-export const missingFields = (card, input) =>
-  requiredFields(card, input).filter((field) => isEmptyValue(input[field]));
+/**
+ * 목록 칸 줄 안의 빈 필수 칸: "pets[0].ckupTypeCd"(receipt-card의 반려동물별 검진 종류, 추가-3)
+ * - 줄 안 목록 칸(처방약 등)·서버가 만드는 칸은 세지 않는다
+ */
+const missingItemFields = (card, input) =>
+  Object.entries(card.params).flatMap(([field, param]) => {
+    if (param.type !== 'array' || !param.items || !Array.isArray(input[field])) {
+      return [];
+    }
+    return input[field].flatMap((row, index) =>
+      Object.entries(param.items)
+        .filter(
+          ([sub, itemParam]) =>
+            itemParam.required &&
+            !itemParam.generated &&
+            itemParam.type !== 'array' &&
+            isEmptyValue(row?.[sub]),
+        )
+        .map(([sub]) => `${field}[${index}].${sub}`),
+    );
+  });
+
+/** 빈 필수·조건부 필수 칸(목록 칸 줄 안 포함): 값이 바뀔 때마다 다시 판정 */
+export const missingFields = (card, input) => [
+  ...requiredFields(card, input).filter((field) => isEmptyValue(input[field])),
+  ...missingItemFields(card, input),
+];
 
 /** 파일 칸(type file): 서버가 채우지 않고 React가 붙인다(분석한 사진 등) */
 export const fileFields = (card) =>
@@ -118,7 +142,23 @@ const toFormData = (data) => {
 export const isDeleteCard = (card) =>
   card.call?.method?.toUpperCase() === 'DELETE';
 
-export const buildActionRequest = (card, rawInput) => {
+/**
+ * 지우는 도구: 삭제 카드이거나 도구 이름이 delete_로 시작한다
+ * - 조건 전체 삭제(delete_expenses_by_condition)는 POST라 칸은 보이고 버튼만 빨간 [삭제](사람 결정 2026-11-27)
+ */
+export const isDeleteTool = (card) =>
+  isDeleteCard(card) || (card.tool?.startsWith('delete_') ?? false);
+
+/**
+ * 쿼리 번호 목록(delete_expenses의 expndSn)은 같은 이름을 되풀이해 보낸다(?expndSn=1&expndSn=2)
+ * - axios 기본은 expndSn[]=1이라 Spring @RequestParam List가 받지 못한다
+ */
+const withQueryList = (request) =>
+  Object.values(request.params).some(Array.isArray)
+    ? { ...request, paramsSerializer: { indexes: null } }
+    : request;
+
+const toActionRequest = (card, rawInput) => {
   const input = cleanInput(card, rawInput);
   const params = {};
   const data = {};
@@ -148,6 +188,9 @@ export const buildActionRequest = (card, rawInput) => {
     data: isMultipart ? toFormData(data) : data,
   };
 };
+
+export const buildActionRequest = (card, rawInput) =>
+  withQueryList(toActionRequest(card, rawInput));
 
 /**
  * 조건부 칸이 꺼졌는지: rules에 나오는 칸은 그 조건 중 하나라도 맞을 때만 쓴다
@@ -220,7 +263,20 @@ export const PURCHASE_TOOL = 'draft_item_purchase';
  * - AI 서버가 itemType을 싣기 전에도 줄 칸이 없는 array는 번호 목록으로 본다
  */
 export const isNumberList = (param) =>
-  param?.type === 'array' && (param.itemType != null || !param.items);
+  param?.type === 'array' &&
+  !hasValues(param) &&
+  (param.itemType != null || !param.items);
+
+/**
+ * 값 목록이 있는 칸(2026-11-27): Java enum 칸(string)·enum 목록 칸(array + itemType string)에 고를 값(values)이 온다
+ * - 값은 enum 상수 이름 그대로 Java에 보낸다(예: 알림 설정 leadTimes TODAY·D1·D3·D7)
+ */
+export const hasValues = (param) =>
+  Array.isArray(param?.values) && param.values.length > 0;
+
+/** 값 여러 개를 고르는 칸: enum 목록 칸 */
+export const isValueList = (param) =>
+  param?.type === 'array' && hasValues(param);
 
 /**
  * 서버가 만드는 칸(generated: uuid, 예: 구매 중복 방지 키 idmptDmndId): 카드 하나에 한 번 만든다
@@ -300,7 +356,7 @@ export const cardRows = (card, input) => {
 /** 시간 입력 칸: 일시 칸과 짝 */
 export const HOUR_INPUT_FIELD = 'hrInptYn';
 
-/** 카드에서 바로 채우는 칸 종류: 목록·파일 칸은 말로 */
+/** 카드에서 바로 채우는 칸 종류: 목록·파일 칸은 말로(값 목록 칸은 칩으로 고른다) */
 const EDITABLE_TYPES = [
   'string',
   'code',
@@ -325,7 +381,7 @@ export const editableFields = (card, input) =>
       isCardField(card, field) &&
       !/Sn$/.test(field) &&
       !param.generated &&
-      EDITABLE_TYPES.includes(param.type) &&
+      (EDITABLE_TYPES.includes(param.type) || isValueList(param)) &&
       isEmptyValue(card.input[field])
     );
   });

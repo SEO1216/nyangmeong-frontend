@@ -1895,21 +1895,59 @@
 - 연결 남음: FN-AIM-012-05·13 (사진 없이 확인 말 "수정할게요." 문구·이미 쓰는 닉네임이면 카드 안 띄우기·사진 + "프로필 사진 변경해줘"가 캐릭터 만들기로 빠짐, ai 저장소, LJS)
 
 
-## SCR-AIM-012 AI 일정 생성 확인 · 반려동물 삭제·연동 해제·초대 삭제 카드 실행 확인 — 대기
+## SCR-AIM-012 AI 일정 생성 확인 · 반려동물 삭제·연동 해제·초대 삭제 카드 실행 확인 — 끝
 - 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13
 - 기다리는 것: 백엔드 SCR-AIM-012 반려동물 삭제·연동 해제·초대 삭제 카드(LJS, 끝 2026-11-27), ai 세션 `tool_prompts.yaml` 세 도구 설명
 - 완료 조건: 대화창 확인 카드로 `delete_pet`(DELETE /api/pets/{petSn})·`unlink_caregiver`(DELETE /api/pets/{petSn}/caregivers/{brupRelSn})·`delete_caregiver_invitation`(DELETE /api/caregiver-invitations/{jntBrupInvtnSn})을 본문 없이 실행하고, 삭제 뒤 반려동물 목록·양육자 목록·보낸 초대 목록에서 사라진다
+- 연결 남음: FN-AIM-012-05·06·07·13 `delete_pet`·`unlink_caregiver`·`delete_caregiver_invitation` 실제 대화·결과 줄 (ai `tool_prompts.yaml` 세 도구 설명·`target_fields`, ai 세션)
 
-## SCR-AIM-012 AI 일정 생성 확인 · 값 목록 칸·알림 설정 저장 카드 실행 확인 — 대기
+## SCR-AIM-012 AI 일정 생성 확인 · 값 목록 칸·알림 설정 저장 카드 실행 확인 — 끝
 - 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13
 - 기다리는 것: 백엔드 SCR-AIM-012 도구 목록 enum 칸·알림 설정 저장 카드(LJS, 끝 2026-11-27), ai 세션 `tool_prompts.yaml` `draft_notification_settings` 설명
 - 완료 조건: 대화창 확인 카드가 `values`가 있는 칸(`string`, 또는 `array`+`itemType: string`)을 그 값 중에서 고르게 보여 주고, `draft_notification_settings`(PUT /api/members/me/notification-settings, `leadTimes` TODAY·D1·D3·D7)를 실행한 뒤 알림 설정 화면에 저장한 값이 보인다. 케어 일정 ON에 시점을 하나도 고르지 않으면 400 `data[0].field`=leadTimes가 그 칸에 표시된다
+- 결과 (2026-11-27): 검증 1회차 확인 못 함 있음(연결 남음만), 사람 확인. 값 목록 칸 보기·고르기, 서버 칸 오류 난 값 목록 칸 다시 고르기, 알림 설정 저장 PUT(가짜 카드 + 8081 실제 400·200)
+- 연결 남음: 3 알림 설정 저장 카드 실제 대화 (ai `CatalogItemParam.values`·`draft_notification_settings` 설명, ai 세션)
 
-## SCR-AIM-012 AI 일정 생성 확인 · 케어 캘린더 1마리 일정 목록을 AI 도구 뺌 규칙에 넣기 — 대기
+## SCR-AIM-012 AI 일정 생성 확인 · 케어 캘린더 1마리 일정 목록을 AI 도구 뺌 규칙에 넣기 — 끝
 - 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13
 - 기다리는 것: 없음(백엔드 SCR-AIM-012 케어 캘린더 일정 목록 읽기 도구(LJS, 끝, 2026-11-27): `GET /api/pets/{petSn}/care-schedules`는 `list_my_care_schedules`(`GET /api/care-schedules`, `petSns=1`로 한 마리)와 같아 도구로 붙이지 않음)
 - 할 것: `scripts/ai-coverage.mjs` `EXCLUDES`에 GET `/api/pets/{}/care-schedules` 규칙(이유: `list_my_care_schedules`와 같음)을 넣고 `node scripts/ai-coverage.mjs --backend ../backend --ai ../ai`로 `docs/ai-coverage.md`를 다시 만든다
 - 완료 조건: `docs/ai-coverage.md`에서 그 GET 줄이 "읽기 후보"가 아니라 "뺌"이다
+
+## SCR-AIM-012 AI 일정 생성 확인 · 가계부 여러 건·조건 전체 삭제 카드 실행 확인 — 끝
+- 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13, FN-MYP-030-17·18·19·21
+- 기다리는 것: 백엔드 SCR-AIM-012 가계부 여러 건·조건 전체 삭제 카드(LJS, 끝 2026-11-27), ai 세션 두 도구 설명·Param 파서 쿼리 배열 칸
+- 완료 조건: 대화창 확인 카드에서 `delete_expenses`를 실행하면 쿼리 번호 목록이 `DELETE /api/expenses?expndSn=1&expndSn=2`처럼 같은 이름을 되풀이해 보내져 200, `delete_expenses_by_condition`은 `POST /api/expenses/bulk-delete` 본문으로 200이고 건수가 바뀌었으면 409 `EXPENSE_BULK_DELETE_CHANGED`를 보여 준다
+- 결과 (2026-11-27): 검증 1회차 확인 못 함 있음(연결 남음만), 사람 확인(ai 구현 뒤 실제 대화로 다시 봄). 가짜 카드 + 8081 실제로 쿼리 되풀이 DELETE 200·bulk-delete 200·409, `delete_`로 시작하는 POST 도구도 빨간 [삭제](사람 결정)
+- 연결 남음: FN-AIM-012-05·06·07·13 / FN-MYP-030-17·18·19·21 결과 줄·409 실패 결과 줄·실제 대화 (ai `tool_prompts.yaml` `delete_expenses`·`delete_expenses_by_condition` 설명·`target_fields`·확인 말 "삭제해 줘", Param 파서 쿼리 `array` 칸, ai 세션 구현 중 2026-11-27)
+
+## SCR-AIM-012 AI 일정 생성 확인 · ai 새 도구 ③ 실제 대화 연결 — 끝
+- 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13, FN-MYP-030-17·18·19·21
+- 기다리는 것: ai 세션 "백엔드 새 AI 도구 싣기 ③"(구현 중 2026-11-27)
+- 완료 조건: 실제 대화로 `delete_expenses`·`delete_expenses_by_condition`(409 포함)·`draft_notification_settings`·`delete_pet`·`unlink_caregiver`·`delete_caregiver_invitation`·`mark_service_tutorial_viewed`·`draft_receipt_checkup` 카드가 뜨고, 실행 뒤 `action-result`가 200이며 결과 줄이 보인다
+- 결과 (2026-11-27): 검증 3회차 확인 못 함 있음(연결 남음만), 사람 확인. 1회차 검증 서버가 옛 코드(재기동), 2회차 조건 삭제 카드 빈 반려동물 줄 "입력해 주세요" → 숨김. 칸 0개 카드는 칸 목록 안 그림
+- 연결 남음: FN-AIM-012-05·06·07·13 `draft_receipt_checkup` 저장 성공 200 (ai `tool_prompts.yaml` 영수증 번호 고르는 규칙, ai 세션)
+
+## SCR-AIM-013 대화창 · 영수증 [직접 입력]·[확인 후 저장]·검사결과지 [검진기록 등록하기]를 대화 안 확인 카드로 — 끝
+- 기능: FN-AIM-013-07 [직접 입력]·결과 카드 저장 동작 변경(본창 이동 → 대화 안 확인 카드), 걸치는 기능 FN-AIM-010-04·FN-AIM-012 확인 카드·FN-HLT-002-26~46
+- 요청: 사람 2026-11-30 "직접 입력 눌렀을 때 본창으로 이동되면 안 되고 대화창에서 전부 해결할 수 있어야 해" → 처음엔 대화창 안 건강 일지 모달(M1~M3) → "채팅 내에서 등록, 수정, 삭제만 카드로 바뀌면 돼"(대화 삭제는 모달 그대로)
+- 결과 (2026-11-30): M1~M3 검증 통과 뒤 추가-1~4. 추가 뒤 검증 1회차 실패(영수증 연결 카드 [확인] 꺼짐·검사결과지 결과 줄 순서) → 2회차 통과, 사람 확인
+- 추가 요청: 추가-1 `ReceiptResultStep` `onSaved` 두 번째 인자(저장 요청 값) · 추가-2 [직접 입력] → 검진기록 등록 확인 카드(`checkupCard.js`, `CheckupModal`은 되돌림) · 추가-3 인식 성공 → ai `receipt-card` 영수증 저장 카드(줄 안 검진 종류 카드에서 고름), 카드 못 만들면 대화창 안 인식 결과 확인 모달 · 추가-4 검사결과지 [검진기록 등록하기] → 확인 카드
+- 이번엔 안 함: 말로 영수증 검진기록 만들기(바로 아래 `draft_receipt_checkup` 절), 답변 글 다 펼친 뒤 카드 보이기(그 아래 절)
+- 연결 남음: 없음
+## SCR-AIM-012 AI 일정 생성 확인 · 영수증 검진기록 카드 저장 성공 연결 — 끝
+- 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012-05·06·07·13
+- 완료 조건: 실제 대화로 저장 전 영수증의 `draft_receipt_checkup` 카드가 뜨고, 실행 뒤 `action-result`가 200이며 결과 줄이 보인다
+- 결정: 고칠 곳 ①(프론트가 `receipt-result`에 실패 영수증 `recptSn`을 실음, 사람 승인 2026-11-30) + 말로 등록한 뒤 같은 영수증 [직접 입력] 숨김
+- 결과 (2026-11-30): 검증 1회차 통과, 사람 확인. 추출 0건 실패 본문 `{ result: 'FAILED', recptSn }`, 시간 초과는 번호 없음, 같은 번호 카드 실행 뒤 [직접 입력] 숨김·다른 번호면 그대로(응답 가로채 확인)
+- 연결 남음: FN-AIM-012-05·06·07·13 실제 대화 저장 200·결과 줄 (ai `ReceiptResultRequest.recptSn` 받기·`draft_receipt_checkup` 설명 고치기, LJS ai)
+
+## SCR-AIM-012 대화창 · 답변 글이 다 펼쳐진 뒤 확인 카드 보이기 — 끝
+- 기능: 명세 기능 ID 추가 없음, 걸치는 기능 FN-AIM-012 확인 카드·답변 글자 펼치기(사람 요청 2026-11-24)
+- 요청: 사람 2026-11-30 "카드가 메시지 다음에 뜨는 순서는 맞지만 먼저 뜨는 건 카드잖아, 메시지가 다 보여지고 나서 카드가 보여지게". 순서: 영수증 검진기록 카드 저장 성공 연결 다음
+- 원인(2026-11-30 확인): 답변 글은 `useTypewriter`가 약 1초에 걸쳐 펼치는데, 카드는 `done`을 받는 순간 `actions.add`로 그려짐(실시간 답변 말풍선 뒤 `afterChildren`, 저장된 요약 메시지 뒤 `after`)
+- 고칠 방향(안): `useTypewriter`가 펼치는 중인 글을 키별로 알리는 작은 상태를 두고, `ConversationMessages`가 그 글 뒤 카드를 다 펼칠 때까지 숨김. 실시간 답변 말풍선은 별도 키
+- 완료 조건: 확인 카드가 오는 답변·영수증/피부 분석 요약 뒤 카드가 글이 다 보인 뒤에 나타난다. 동작 줄이기 설정이면 바로. 바로 실행 카드(`execute`)·지난 방 다시 열기는 지금 그대로
 
 ## 제외
 - FN-AIM-009-01~27: 화면 담당이 JAJ(milestone.md "화면과 API 담당이 다른 곳" — AIM-009 영수증 결과 규칙, 화면은 SCR-HLT-002)

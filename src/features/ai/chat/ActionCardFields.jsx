@@ -31,7 +31,7 @@ import {
   useChatSentInvitations,
   useChatShopItems,
 } from '../queries';
-import { actionFieldName } from '../shared/actionFields';
+import { actionFieldName, actionValueName } from '../shared/actionFields';
 import {
   ACCEPT_INVITATION_TOOL,
   CANCEL_INVITATION_TOOL,
@@ -49,7 +49,9 @@ import {
   hasInvitationRow,
   hasObservationItemRow,
   hasPlaceRow,
+  hasValues,
   isNumberList,
+  isValueList,
   isHourInputDerived,
   isProfileReset,
   hasPetChoice,
@@ -109,6 +111,16 @@ const formatValue = (param, value, input) => {
     default:
       return String(value);
   }
+};
+
+/** 값 목록 칸 값: 값 이름, 목록은 values 순서대로 " · ", 빈 목록은 "없음" */
+const valuesText = (field, param, value) => {
+  if (!Array.isArray(value)) return actionValueName(field, value);
+  if (value.length === 0) return '없음';
+  return param.values
+    .filter((item) => value.includes(item))
+    .map((item) => actionValueName(field, item))
+    .join(' · ');
 };
 
 /** 캘린더 뱃지 색: 색 점 + 이름 */
@@ -182,25 +194,94 @@ function InspectionTable({ card, values }) {
   );
 }
 
-/** 목록 칸(지출 줄 등): 줄마다 칸 이름 값을 잇는다, 번호 칸·서버가 만드는 칸·빈 칸은 뺀다 */
-function ArrayItems({ param, values, input }) {
+/** 목록 칸 줄 안에서 카드로 고르는 칸 종류: 코드만(영수증 저장 카드의 반려동물별 검진 종류) */
+const EDITABLE_ITEM_TYPES = ['code'];
+
+/**
+ * 목록 칸(지출 줄 등): 줄마다 칸 이름 값을 잇는다, 번호 칸·서버가 만드는 칸·빈 칸은 뺀다
+ * - 반려동물 번호(petSn)가 있는 줄은 이름을 앞에 둔다, 줄 안 목록 칸(처방약 등)은 건수
+ * - 카드를 받을 때 비어 있던 줄 안 필수 코드 칸(receipt-card의 pets[n].ckupTypeCd)은 그 줄 아래에서 고른다(추가-3)
+ */
+function ArrayItems({
+  card,
+  field,
+  param,
+  values,
+  input,
+  isDisabled = true,
+  onChangeInput,
+}) {
+  const { data: pets } = useChatPets();
   const itemParams = Object.entries(param.items ?? {}).filter(
-    ([field, itemParam]) =>
-      !/Sn$/.test(field) && !itemParam?.generated && itemParam?.type !== 'file',
+    ([sub, itemParam]) =>
+      !/Sn$/.test(sub) && !itemParam?.generated && itemParam?.type !== 'file',
   );
+  const firstRows = card?.input?.[field];
+  const editableOf = (index) =>
+    itemParams.filter(
+      ([sub, itemParam]) =>
+        onChangeInput &&
+        itemParam.required &&
+        EDITABLE_ITEM_TYPES.includes(itemParam.type) &&
+        isEmpty(firstRows?.[index]?.[sub]),
+    );
+  const changeRow = (index, patch) =>
+    onChangeInput({
+      [field]: values.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...patch } : row,
+      ),
+    });
+  const petName = (petSn) =>
+    pets?.find((pet) => pet.petSn === petSn)?.petNm ?? null;
   return (
-    <ul className="flex flex-col gap-1">
-      {values.map((value, index) => (
-        <li key={index}>
-          {itemParams
-            .filter(([field]) => !isEmpty(value[field]))
-            .map(
-              ([field, itemParam]) =>
-                `${actionFieldName(field)} ${formatValue(itemParam, value[field], input)}`,
+    <ul className="flex flex-col gap-2">
+      {values.map((value, index) => {
+        const editable = editableOf(index);
+        const editableSubs = editable.map(([sub]) => sub);
+        const text = [
+          ...(value.petSn != null && petName(value.petSn)
+            ? [petName(value.petSn)]
+            : []),
+          ...itemParams
+            .filter(
+              ([sub]) => !editableSubs.includes(sub) && !isEmpty(value[sub]),
             )
-            .join(' · ')}
-        </li>
-      ))}
+            .map(([sub, itemParam]) =>
+              itemParam.type === 'array' && Array.isArray(value[sub])
+                ? `${actionFieldName(sub)} ${value[sub].length}건`
+                : `${actionFieldName(sub)} ${formatValue(itemParam, value[sub], input)}`,
+            ),
+        ].join(' · ');
+        return (
+          <li key={index} className="flex flex-col gap-2">
+            <span className="whitespace-pre-wrap">{text}</span>
+            {editable.map(([sub, itemParam]) => {
+              const isMissing = isEmpty(value[sub]);
+              return (
+                <div key={sub} className="flex flex-col gap-1">
+                  <span className="text-sm leading-[22px] text-subtle">
+                    {actionFieldName(sub)}
+                  </span>
+                  <EditableValue
+                    card={card}
+                    field={sub}
+                    param={itemParam}
+                    value={value[sub]}
+                    isMissing={isMissing}
+                    isDisabled={isDisabled}
+                    onChangeInput={(patch) => changeRow(index, patch)}
+                  />
+                  {isMissing && (
+                    <span className="text-sm leading-[22px] text-danger">
+                      {MISSING}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -557,17 +638,50 @@ function EditableValue({
 }) {
   const set = (next) => onChangeInput({ [field]: next });
   const label = actionFieldName(field);
-  if (param.type === 'code' || param.type === 'boolean') {
-    const options =
-      param.type === 'boolean'
-        ? [
-            { value: true, label: '예' },
-            { value: false, label: '아니요' },
-          ]
-        : (param.codes ?? []).map((code) => ({
-            value: code.cd,
-            label: code.nm,
-          }));
+  if (isValueList(param)) {
+    /** 여러 개 고르기: 다시 누르면 뺀다, 값은 values 순서대로 넣는다 */
+    const picked = Array.isArray(value) ? value : [];
+    const toggle = (item) =>
+      set(
+        param.values.filter((one) =>
+          one === item ? !picked.includes(one) : picked.includes(one),
+        ),
+      );
+    return (
+      <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+        {param.values.map((item) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={picked.includes(item)}
+            disabled={isDisabled}
+            className={picked.includes(item) ? CHIP_ON : CHIP}
+            onClick={() => toggle(item)}
+          >
+            {actionValueName(field, item)}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  if (param.type === 'code' || param.type === 'boolean' || hasValues(param)) {
+    let options;
+    if (hasValues(param)) {
+      options = param.values.map((item) => ({
+        value: item,
+        label: actionValueName(field, item),
+      }));
+    } else if (param.type === 'boolean') {
+      options = [
+        { value: true, label: '예' },
+        { value: false, label: '아니요' },
+      ];
+    } else {
+      options = (param.codes ?? []).map((code) => ({
+        value: code.cd,
+        label: code.nm,
+      }));
+    }
     if (options.length > MAX_CHIP_COUNT) {
       return (
         <DropdownSelect
@@ -780,12 +894,33 @@ export default function ActionCardFields({
   isPhotoAsked = false,
 }) {
   const rows = cardRows(card, input);
+  /** 칸 없는 카드(예: 튜토리얼 봤음 저장): 빈 목록이 카드 간격을 하나 더 만들지 않게 그리지 않음 */
+  const hasNoParams = Object.keys(card.params ?? {}).length === 0;
   const isInspection = card.tool === INSPECTION_TOOL;
+  /**
+   * 서버 칸 오류가 난 값 목록 칸은 카드에서 고른다(사람 결정 2026-11-27, 값 목록 칸만)
+   * - 고르면 오류가 지워지므로 한 번 열린 칸은 카드가 남아 있는 동안 계속 고를 수 있다
+   */
+  const [errorOpened, setErrorOpened] = useState([]);
+  const newlyErrored = Object.keys(fieldErrors).filter(
+    (field) => hasValues(card.params[field]) && !errorOpened.includes(field),
+  );
+  if (newlyErrored.length > 0) {
+    setErrorOpened([...errorOpened, ...newlyErrored]);
+  }
+  if (hasNoParams) return null;
   const petNm =
     card.petNm ??
     card.petChoices.find((pet) => pet.petSn === input.petSn)?.petNm;
   const hasPetChips = isActive && hasPetChoice(card) && input.petSn == null;
   const missing = missingFields(card, input);
+  /** 반려동물 줄: 선택 칸(필수 아님)이 비면 다른 선택 칸처럼 숨김(예: 지출 조건 삭제의 빈 반려동물 = 전체) */
+  const isPetRowShown =
+    'petSn' in card.params &&
+    (input.petSn != null ||
+      hasPetChips ||
+      missing.includes('petSn') ||
+      Boolean(fieldErrors.petSn));
   const breedRow = isBreedShown(card, input) && (
     <Row
       key="vrtySn"
@@ -800,7 +935,7 @@ export default function ActionCardFields({
 
   return (
     <dl className="flex flex-col gap-2">
-      {'petSn' in card.params && (
+      {isPetRowShown && (
         <Row label="반려동물" error={fieldErrors.petSn}>
           {input.petSn != null && (petNm ?? '')}
           {hasPetChips && (
@@ -852,81 +987,96 @@ export default function ActionCardFields({
           />
         </Row>
       )}
-      {rows.map(({ field, param, value, isMissing, isEditable }) => {
-        if (isInspection && field === 'values' && Array.isArray(value)) {
-          return (
-            <div key={field} className="flex flex-col gap-1">
-              <dt className={LABEL_CLASS}>
-                {actionFieldName(field)} {value.length}항목
-              </dt>
-              <dd>
-                <InspectionTable card={card} values={value} />
-              </dd>
-            </div>
-          );
-        }
-        let content;
-        if (isEditable) {
-          content = (
-            <div className="flex flex-col gap-1">
-              <EditableValue
+      {rows.map(
+        ({ field, param, value, isMissing, isEditable: isEditableAtFirst }) => {
+          const isEditable = isEditableAtFirst || errorOpened.includes(field);
+          if (isInspection && field === 'values' && Array.isArray(value)) {
+            return (
+              <div key={field} className="flex flex-col gap-1">
+                <dt className={LABEL_CLASS}>
+                  {actionFieldName(field)} {value.length}항목
+                </dt>
+                <dd>
+                  <InspectionTable card={card} values={value} />
+                </dd>
+              </div>
+            );
+          }
+          let content;
+          if (isEditable) {
+            content = (
+              <div className="flex flex-col gap-1">
+                <EditableValue
+                  card={card}
+                  field={field}
+                  param={param}
+                  value={value}
+                  isMissing={isMissing}
+                  isDisabled={isDisabled || !isActive}
+                  onChangeInput={onChangeInput}
+                />
+                {isMissing && (
+                  <span className="text-sm leading-[22px] text-danger">
+                    {MISSING}
+                  </span>
+                )}
+              </div>
+            );
+          } else if (isMissing) {
+            content = <span className="text-danger">{MISSING}</span>;
+          } else if (hasValues(param)) {
+            content = valuesText(field, param, value);
+          } else if (isNumberList(param) && Array.isArray(value)) {
+            content = (
+              <NumberListValue
+                card={card}
+                field={field}
+                value={value}
+                input={input}
+              />
+            );
+          } else if (param.type === 'array' && Array.isArray(value)) {
+            content = (
+              <ArrayItems
                 card={card}
                 field={field}
                 param={param}
-                value={value}
-                isMissing={isMissing}
+                values={value}
+                input={input}
                 isDisabled={isDisabled || !isActive}
                 onChangeInput={onChangeInput}
               />
-              {isMissing && (
-                <span className="text-sm leading-[22px] text-danger">
-                  {MISSING}
-                </span>
-              )}
-            </div>
+            );
+          } else if (field === 'cldrBadgeColrCd') {
+            content = <BadgeColor value={value} />;
+          } else {
+            content = (
+              <span className="whitespace-pre-wrap">
+                {formatValue(param, value, input)}
+              </span>
+            );
+          }
+          const row = (
+            <Row
+              key={field}
+              label={actionFieldName(field)}
+              isStacked={isEditable}
+              error={fieldErrors[field]}
+            >
+              {content}
+            </Row>
           );
-        } else if (isMissing) {
-          content = <span className="text-danger">{MISSING}</span>;
-        } else if (isNumberList(param) && Array.isArray(value)) {
-          content = (
-            <NumberListValue
-              card={card}
-              field={field}
-              value={value}
-              input={input}
-            />
-          );
-        } else if (param.type === 'array' && Array.isArray(value)) {
-          content = <ArrayItems param={param} values={value} input={input} />;
-        } else if (field === 'cldrBadgeColrCd') {
-          content = <BadgeColor value={value} />;
-        } else {
-          content = (
-            <span className="whitespace-pre-wrap">
-              {formatValue(param, value, input)}
-            </span>
-          );
-        }
-        const row = (
-          <Row
-            key={field}
-            label={actionFieldName(field)}
-            isStacked={isEditable}
-            error={fieldErrors[field]}
-          >
-            {content}
-          </Row>
-        );
-        if (field === 'petSeCd' && breedRow) {
-          return (
-            <Fragment key={field}>
-              {row}
-              {breedRow}
-            </Fragment>
-          );
-        }
-        return row;
-      })}
+          if (field === 'petSeCd' && breedRow) {
+            return (
+              <Fragment key={field}>
+                {row}
+                {breedRow}
+              </Fragment>
+            );
+          }
+          return row;
+        },
+      )}
       {!hasKindRow && breedRow}
       {(isProfileReset(card, input) ? [] : photoFields).map((field) => (
         <Row key={field} label={actionFieldName(field)} isStacked>

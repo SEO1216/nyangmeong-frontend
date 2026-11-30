@@ -110,7 +110,8 @@ function ResultCard({ result, pet, isDismissed, onConfirm, onDismiss }) {
 /**
  * [대화창 영수증 분석 말풍선]
  * - 보낸 이미지·글 + 단계별 AI 말풍선 (SCR-AIM-013), 글은 분석에 쓰지 않음
- * - 결과 카드는 미리보기, 저장은 본창 건강 일지 확인 모달
+ * - 인식 성공은 AI 요약(summary) 아래 영수증 저장 확인 카드(대화 목록이 그림, 추가-3). 카드를 못 만들면 미리보기 카드 [확인 후 저장] → 인식 결과 확인 모달
+ * - 실패 [직접 입력]은 검진기록 등록 확인 카드를 띄우고 버튼을 거둔다('manual', 추가-2)
  */
 export default function ReceiptAnalysisBubble({
   receipt,
@@ -155,7 +156,9 @@ export default function ReceiptAnalysisBubble({
         </>
       )}
 
-      {(status === 'analyzing' || status === 'cancelled') && (
+      {(status === 'analyzing' ||
+        status === 'carding' ||
+        status === 'cancelled') && (
         <AiRow avatarPet={avatarPet}>
           <div role="status" className={bubbleClass}>
             <p>
@@ -173,6 +176,14 @@ export default function ReceiptAnalysisBubble({
         </AiRow>
       )}
 
+      {status === 'carded' && receipt.summary && (
+        <AiRow avatarPet={avatarPet}>
+          <p className={`${bubbleClass} whitespace-pre-wrap`}>
+            {receipt.summary}
+          </p>
+        </AiRow>
+      )}
+
       {(status === 'result' || status === 'dismissed') && (
         <AiRow avatarPet={avatarPet}>
           <ResultCard
@@ -185,12 +196,13 @@ export default function ReceiptAnalysisBubble({
         </AiRow>
       )}
 
-      {status === 'failed' && (
+      {(status === 'failed' || status === 'manual') && (
         <AiRow avatarPet={avatarPet}>
           <div role="alert" className={bubbleClass}>
             <p className="font-semibold">{FAILURE[failure].title}</p>
             <p>{FAILURE[failure].message}</p>
           </div>
+          {status === 'failed' && (
           <div className="flex gap-2">
             <button type="button" className={primaryClass} onClick={onRetry}>
               다시 올리기
@@ -203,6 +215,7 @@ export default function ReceiptAnalysisBubble({
               직접 입력
             </button>
           </div>
+          )}
         </AiRow>
       )}
     </div>
