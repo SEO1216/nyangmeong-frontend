@@ -16,6 +16,7 @@ import {
   missingFields,
   resultInput,
 } from './actionForm';
+import { readPendingCards, writePendingCards } from './pendingCards';
 
 /** 결과 저장 status(ActionResultRequest) */
 export const ACTION_STATUS = {
@@ -85,8 +86,12 @@ const STATUS_BY_RESULT = {
  *
  * onAgentReady({ aiCnvrsRoomSn, agentToken, results, afterSn }): results는 카드 순서 [{ tool, status, errors?, data? }]
  * - 모두 취소면 부르지 않는다. 카드를 버리거나(drop) 새 메시지를 보내면(discardAgents) 그 토큰은 버린다
+ *
+ * 처리 전 카드 보관(pendingCards.js, 사람 결정 2026-11-30): 카드마다 받은 방 번호(aiCnvrsRoomSn)를 두고,
+ * 카드 목록이 바뀌면 그 방의 처리 전 카드로 덮어쓴다. reset은 화면 상태만 비우고 보관은 그대로, 방을 열면 restore
+ * - mbrSn: 보관 키의 회원 번호(같은 탭 다른 계정에 안 보이게). 없으면 보관하지 않는다
  */
-export function useActionCards({ onAgentReady } = {}) {
+export function useActionCards({ onAgentReady, mbrSn } = {}) {
   const [actionCards, setActionCards] = useState([]);
   const executeAction = useExecuteAction();
   const saveActionResult = useSaveActionResult();
@@ -151,6 +156,7 @@ export function useActionCards({ onAgentReady } = {}) {
   /** 새 카드 항목 */
   const toItem = ({
     key,
+    aiCnvrsRoomSn = null,
     group = key,
     agentToken = null,
     card,
@@ -160,6 +166,8 @@ export function useActionCards({ onAgentReady } = {}) {
     photoFields,
   }) => ({
     key,
+    /** 카드를 받은 방: 처리 전 카드 보관 키 */
+    aiCnvrsRoomSn,
     group,
     agentToken,
     card,
@@ -361,7 +369,7 @@ export function useActionCards({ onAgentReady } = {}) {
    */
   const execute = async (aiCnvrsRoomSn, paramsList) => {
     const items = paramsList.map((params) => {
-      const item = toItem(params);
+      const item = toItem({ aiCnvrsRoomSn, ...params });
       const isPhotoAsked = fileFields(item.card).some((field) =>
         missingFields(item.card, item.input).includes(field),
       );
@@ -491,6 +499,82 @@ export function useActionCards({ onAgentReady } = {}) {
     setActionCards([]);
   };
 
+  /**
+   * 카드 목록이 바뀌면 목록에 있는 방마다 그 방 가장 최근 묶음의 처리 전 카드(실행·결과 저장 중이 아닌 것)를 보관, 0장이면 지운다
+   * - 화면처럼 가장 최근 묶음만: 앞 턴 카드·말로 보내 새 카드로 바뀐 카드는 status가 pending이어도 버튼이 없어 싣지 않는다
+   * - 확인 말로 바로 실행하면 최근 묶음이 실행 카드(isAuto)라 보관이 지워진다
+   */
+  useEffect(() => {
+    const rooms = new Set(
+      actionCards
+        .map((item) => item.aiCnvrsRoomSn)
+        .filter((roomSn) => roomSn != null),
+    );
+    rooms.forEach((roomSn) => {
+      const roomItems = actionCards.filter(
+        (item) => item.aiCnvrsRoomSn === roomSn,
+      );
+      const latestGroup = roomItems.at(-1)?.group;
+      writePendingCards(
+        mbrSn,
+        roomSn,
+        roomItems.filter(
+          (item) =>
+            item.group === latestGroup &&
+            item.status === 'pending' &&
+            !item.isBusy &&
+            !item.isAuto &&
+            !item.unsaved,
+        ),
+      );
+    });
+  }, [actionCards, mbrSn]);
+
+  /**
+   * 방을 열 때 보관한 처리 전 카드 되살리기(새로고침·방 이동 뒤)
+   * - messages: 그 방 메시지 목록. 카드가 붙을 메시지(anchorSn, 없으면 afterSn)가 없으면 버린다(0·음수는 그대로)
+   * - nextKey: 새 카드 번호를 주는 함수(번호는 화면이 매긴다). 묶음은 첫 카드 번호로 다시 묶는다
+   * - 사진 칸은 붙인 파일을 보관하지 않아 모두 빈 사진 줄로, 이어 가기 토큰이 없어 agent-continue는 부르지 않는다
+   * - 이미 그 방 카드가 목록에 있으면(이번 화면에서 받은 카드) 되살리지 않는다
+   */
+  const restore = (aiCnvrsRoomSn, messages, nextKey) => {
+    if (actionCards.some((item) => item.aiCnvrsRoomSn === aiCnvrsRoomSn)) {
+      return;
+    }
+    const messageSns = new Set(
+      (messages ?? []).map((message) => message.aiCnvrsMsgSn),
+    );
+    const isPlaced = (sn) => sn == null || sn <= 0 || messageSns.has(sn);
+    const stored = readPendingCards(mbrSn, aiCnvrsRoomSn).filter(
+      (saved) =>
+        saved?.card &&
+        (saved.anchorSn != null && saved.anchorSn > 0
+          ? isPlaced(saved.anchorSn)
+          : isPlaced(saved.afterSn)),
+    );
+    if (stored.length === 0) return;
+    const groups = new Map();
+    const items = stored.map((saved) => {
+      const key = nextKey();
+      if (!groups.has(saved.group)) groups.set(saved.group, key);
+      const item = toItem({
+        key,
+        aiCnvrsRoomSn,
+        group: groups.get(saved.group),
+        card: saved.card,
+        afterSn: saved.afterSn,
+        anchorSn: saved.anchorSn ?? null,
+        photoFields: fileFields(saved.card),
+      });
+      return {
+        ...item,
+        input: saved.input ?? item.input,
+        generated: saved.generated ?? null,
+      };
+    });
+    setActionCards((prev) => [...prev, ...items]);
+  };
+
   return {
     actionCards,
     add,
@@ -507,5 +591,6 @@ export function useActionCards({ onAgentReady } = {}) {
     attachPhoto,
     photoFieldsOf,
     reset,
+    restore,
   };
 }

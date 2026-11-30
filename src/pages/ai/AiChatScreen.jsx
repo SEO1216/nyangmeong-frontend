@@ -43,6 +43,7 @@ import {
 } from '@/features/ai/queries';
 import { readLastPetSn } from '@/utils/lastPetSn';
 import { useActionCards } from '@/features/ai/chat/useActionCards';
+import { clearPendingCards } from '@/features/ai/chat/pendingCards';
 import useAnswerStream from '@/features/ai/chat/useAnswerStream';
 import useChatReceipt from '@/features/ai/chat/useChatReceipt';
 import useChatCheckupPdf from '@/features/ai/chat/useChatCheckupPdf';
@@ -207,6 +208,8 @@ export default function AiChatScreen({
     pickedPetSn !== undefined && !isPickedGone ? pickedPetSn : defaultPetSn;
   /** 선택된 대화 번호 */
   const [selectedRoomSn, setSelectedRoomSn] = useState(null);
+  /** 사이드바 등에서 방을 고른 횟수: 같은 방을 다시 골라도 보관한 카드를 다시 되살린다 */
+  const [roomOpenCount, setRoomOpenCount] = useState(0);
   /** 첫 메시지 */
   const [firstMessage, setFirstMessage] = useState(initialMessage);
   /** 본창 검색창에서 넘긴 사진 받기 함수 */
@@ -218,7 +221,10 @@ export default function AiChatScreen({
   /** 카드 묶음이 다 끝나면 에이전트 이어 가기(done.pending), 함수는 아래에서 정의 */
   const actions = useActionCards({
     onAgentReady: (params) => handleAgentReady(params),
+    mbrSn: member?.mbrSn,
   });
+  /** 영수증 저장 카드를 받은 방: onSaved 바로 뒤 onCard라 화면 상태(selectedRoomSn)보다 먼저 안다 */
+  const receiptRoomRef = useRef(null);
   const answer = useAnswerStream();
   /** 영수증 파일 고르기 창 */
   const fileInputRef = useRef(null);
@@ -232,13 +238,20 @@ export default function AiChatScreen({
   const receipt = useChatReceipt({
     registeredRecptSns,
     onSaved: ({ aiCnvrsRoomSn }) => {
+      receiptRoomRef.current = aiCnvrsRoomSn;
       setFirstMessage(null);
       setSelectedRoomSn(aiCnvrsRoomSn);
     },
     /** 인식 성공: receipt-card의 영수증 저장 확인 카드를 요약 아래에(추가-3) */
     onCard: ({ action, afterMsgSn, anchorSn }) =>
       actions.add([
-        { key: nextCardKey++, card: action, afterSn: afterMsgSn, anchorSn },
+        {
+          key: nextCardKey++,
+          aiCnvrsRoomSn: receiptRoomRef.current,
+          card: action,
+          afterSn: afterMsgSn,
+          anchorSn,
+        },
       ]),
   });
   /**
@@ -251,6 +264,7 @@ export default function AiChatScreen({
     actions.add([
       {
         key: nextCardKey++,
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn ?? selectedRoomSn,
         card: buildCheckupCard({
           recptSn: target.result?.recptSn,
           pet: target.pet,
@@ -334,6 +348,7 @@ export default function AiChatScreen({
       actions.add([
         {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           card: action,
           afterSn: afterMsgSn,
           anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -353,6 +368,7 @@ export default function AiChatScreen({
     actions.add([
       {
         key,
+        aiCnvrsRoomSn: checkupDraft.aiCnvrsRoomSn,
         card: buildCheckupCard({
           pet: checkupDraft.pet,
           checkupTypes: CHECKUP_TYPES,
@@ -364,11 +380,12 @@ export default function AiChatScreen({
     setCheckupDraft({ ...checkupDraft, cardKey: key });
   };
   /** checkup-card가 준 확인 카드를 요약 메시지 뒤에 */
-  const addCheckupCard = ({ messages, action, afterMsgSn }) => {
+  const addCheckupCard = ({ aiCnvrsRoomSn, messages, action, afterMsgSn }) => {
     if (!action) return;
     actions.add([
       {
         key: nextCardKey++,
+        aiCnvrsRoomSn,
         card: action,
         afterSn: afterMsgSn,
         anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -523,6 +540,7 @@ export default function AiChatScreen({
         )[sameTool];
         return {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           group,
           agentToken: result.pending?.agentToken ?? null,
           card,
@@ -857,10 +875,30 @@ export default function AiChatScreen({
 
   /** 사이드바에서 지운 방이 지금 연 방일 때만 화면을 비움 */
   const handleRoomDeleted = (aiCnvrsRoomSn) => {
+    clearPendingCards(member?.mbrSn, aiCnvrsRoomSn);
     if (aiCnvrsRoomSn === selectedRoomSn) handleOpenRoomDeleted();
   };
 
+  /**
+   * 방을 열면(새로고침 뒤 다시 고름·방 이동) 그 방 메시지를 받은 뒤 한 번 보관한 처리 전 카드를 되살린다
+   * - 방 상세는 방 번호별 캐시라 받은 상세는 지금 방의 것
+   */
+  const restoredRoomRef = useRef(null);
+  useEffect(() => {
+    if (selectedRoomSn === null) {
+      restoredRoomRef.current = null;
+      return;
+    }
+    /** 같은 방을 다시 골라도(카드를 비웠으니) 다시 되살린다 */
+    const openKey = `${selectedRoomSn}:${roomOpenCount}`;
+    if (!conversation || restoredRoomRef.current === openKey) return;
+    restoredRoomRef.current = openKey;
+    actions.restore(selectedRoomSn, conversation.messages, () => nextCardKey++);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- 방 상세를 처음 받은 시점에 한 번만 */
+  }, [selectedRoomSn, conversation, roomOpenCount]);
+
   const handleSelectRoom = (aiCnvrsRoomSn) => {
+    setRoomOpenCount((count) => count + 1);
     answer.reset();
     setRoute(null);
     setNotice(null);
@@ -1185,6 +1223,8 @@ export default function AiChatScreen({
                     onDone={(saved) => {
                       addCheckupCard({
                         ...saved,
+                        aiCnvrsRoomSn:
+                          saved?.aiCnvrsRoomSn ?? checkupDraft.aiCnvrsRoomSn,
                         afterMsgSn: checkupDraft.afterMsgSn,
                       });
                       setCheckupDraft(null);
