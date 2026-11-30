@@ -39,7 +39,7 @@ export const SCREEN_OPTIONS = [
   ['SCR-CMU-001-01', '펫이야기 목록'],
   ['SCR-CMU-002', '실종센터'],
   ['SCR-CMU-003-01', '펫뉴스'],
-  ['SCR-CMU-004', '우리동네 펫돌봄'],
+  ['SCR-CMU-004', '펫돌봄'],
   ['SCR-CSC-001', '공지사항 목록'],
   ['SCR-CSC-002-01', 'FAQ 목록'],
   ['SCR-MYP-001', '마이페이지 홈'],

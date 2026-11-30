@@ -77,7 +77,7 @@ export default function CareEditPage() {
             to={PATHS.COMMUNITY_PETCARE}
             className="inline-flex h-9 items-center rounded-md border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-surface-2"
           >
-            우리동네 펫돌봄 목록으로
+            펫돌봄 목록으로
           </Link>
         </EmptyResult>
       </div>
