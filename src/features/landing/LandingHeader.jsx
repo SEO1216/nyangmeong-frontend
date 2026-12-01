@@ -11,7 +11,7 @@ const scrollToSection = (id) =>
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
 export default function LandingHeader({ loginTo, onHome }) {
-  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [isHovered, setIsHovered] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
@@ -77,7 +77,7 @@ export default function LandingHeader({ loginTo, onHome }) {
               : 'bg-white/0'
           }`}
         />
-        <div className="relative z-10 mx-auto flex h-16 max-w-[1700px] items-center justify-between px-6 md:h-20 md:px-12">
+        <div className="relative z-10 mx-auto flex h-16 max-w-[1700px] items-center justify-between px-6 lg:h-20 lg:px-12">
           <Link
             to={PATHS.HOME}
             aria-label="pawever 홈"
@@ -91,11 +91,11 @@ export default function LandingHeader({ loginTo, onHome }) {
             <img
               src={isLight || isMenuOpen ? logo : logoWhite}
               alt="pawever"
-              className="h-8 w-[88px] object-contain md:h-11 md:w-[122px]"
+              className="h-8 w-[88px] object-contain lg:h-11 lg:w-[122px]"
             />
           </Link>
 
-          <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-12 max-md:hidden md:flex lg:gap-16">
+          <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-12 lg:flex lg:gap-16">
             {LANDING_NAV.map((item) => (
               <button
                 key={item.id}
@@ -115,7 +115,7 @@ export default function LandingHeader({ loginTo, onHome }) {
           <div className="flex items-center gap-3">
             <Link
               to={loginTo}
-              className={`rounded-full border px-4 py-1.5 text-[12px] font-semibold transition-all duration-300 md:px-6 md:py-2 md:text-[14px] ${
+              className={`rounded-full border px-4 py-1.5 text-[12px] font-semibold transition-all duration-300 lg:px-6 lg:py-2 lg:text-[14px] ${
                 isLight || isMenuOpen
                   ? 'border-brand-600 text-brand-600 hover:bg-brand-600 hover:text-white'
                   : 'border-white text-white hover:bg-white hover:text-brand-600'
@@ -128,7 +128,7 @@ export default function LandingHeader({ loginTo, onHome }) {
               onClick={() => setIsMenuOpen((open) => !open)}
               aria-label={isMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
               aria-expanded={isMenuOpen}
-              className={`p-2 transition-colors duration-300 hover:text-brand-600 md:hidden ${
+              className={`p-2 transition-colors duration-300 hover:text-brand-600 lg:hidden ${
                 isLight || isMenuOpen ? 'text-black' : 'text-white'
               }`}
             >
@@ -144,14 +144,14 @@ export default function LandingHeader({ loginTo, onHome }) {
 
       <div
         inert={!isMenuOpen}
-        className={`fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
+        className={`fixed inset-0 z-[110] bg-black/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
           isMenuOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={closeMenu}
       />
       <aside
         inert={!isMenuOpen}
-        className={`fixed top-0 right-0 z-[120] flex h-full w-3/4 max-w-80 flex-col justify-between bg-white p-6 shadow-2xl transition-transform duration-300 ease-out md:hidden ${
+        className={`fixed top-0 right-0 z-[120] flex h-full w-3/4 max-w-80 flex-col justify-between bg-white p-6 shadow-2xl transition-transform duration-300 ease-out lg:hidden ${
           isMenuOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
