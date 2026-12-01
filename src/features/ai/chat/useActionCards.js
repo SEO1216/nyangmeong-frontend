@@ -13,6 +13,7 @@ import {
   fileFields,
   generatedInput,
   jsonInput,
+  withGenerated,
   missingFields,
   resultInput,
 } from './actionForm';
@@ -294,7 +295,7 @@ export function useActionCards({ onAgentReady } = {}) {
     if (missingFields(item.card, item.input).length > 0) return;
     const input = resultInput(item.card, item.input);
     const savedInput = jsonInput(item.card, item.input);
-    const generated = item.generated ?? generatedInput(item.card);
+    const generated = item.generated ?? generatedInput(item.card, input);
     patchCard(key, {
       isBusy: true,
       fieldErrors: {},
@@ -304,7 +305,10 @@ export function useActionCards({ onAgentReady } = {}) {
     let data;
     try {
       data = await executeAction.mutateAsync(
-        buildActionRequest(item.card, { ...input, ...generated }),
+        buildActionRequest(
+          item.card,
+          withGenerated(item.card, input, generated),
+        ),
       );
     } catch (error) {
       const conflictField = FIELD_CONFLICTS[error?.code];

@@ -889,11 +889,12 @@ function PhotoField({
   return (
     <div className="flex flex-col gap-1">
       {hasFile ? (
-        <div className="relative overflow-hidden rounded-box border border-line">
+        <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-box border border-line bg-surface-2">
+          {/* 칸 높이에 맞추고 폭은 사진 비율대로, 잘리지 않게(건강 일지 관찰 모달 사진 칸과 같은 규칙, 추가-3) */}
           <img
             src={previewUrl}
             alt={`고른 ${label}`}
-            className="block h-40 w-full object-cover"
+            className="block h-full w-auto max-w-full object-contain"
           />
           <button
             type="button"

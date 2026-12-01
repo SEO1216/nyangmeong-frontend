@@ -13,6 +13,7 @@ import {
   getChatShopItems,
   saveChatEquippedImage,
   analyzeChatReceipt,
+  analyzeChatExpenseReceipt,
   deleteConversation,
   executeAction,
   getChatReceiptResult,
@@ -22,6 +23,7 @@ import {
   recognizeCheckupReceipt,
   saveActionResult,
   saveCheckupCard,
+  saveExpenseCard,
   saveLesionCard,
   saveReceiptCard,
   saveReceiptResult,
@@ -218,6 +220,11 @@ export const useRecognizeCheckupReceipt = () =>
   useMutation({ mutationFn: recognizeCheckupReceipt });
 
 /** 첨부 사진+글의 의도 판단: 사진 턴이 저장된 대화 목록·상세 갱신 */
+/**
+ * 첨부 사진 의도 판단
+ * - 저장된 사진 턴이 대화 상세에 들어온 뒤에 끝낸다(추가-2): 화면만의 사진·글이 저장 메시지로 바로 이어져 사이에 사라지지 않는다
+ * - 새 방은 아직 조회한 적이 없어 무효화로는 받지 않으므로 직접 받는다. 받기 실패는 판단 성공 그대로(나중에 다시 받음)
+ */
 export const useJudgeImageIntent = () => {
   const queryClient = useQueryClient();
 
@@ -225,9 +232,13 @@ export const useJudgeImageIntent = () => {
     mutationFn: judgeImageIntent,
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
-      queryClient.invalidateQueries({
-        queryKey: aiKeys.detail(aiCnvrsRoomSn),
-      });
+      return queryClient
+        .fetchQuery({
+          queryKey: aiKeys.detail(aiCnvrsRoomSn),
+          queryFn: () => getConversation(aiCnvrsRoomSn),
+          staleTime: 0,
+        })
+        .catch(() => {});
     },
   });
 };
@@ -235,6 +246,10 @@ export const useJudgeImageIntent = () => {
 /** 대화창 영수증 분석 */
 export const useAnalyzeChatReceipt = () =>
   useMutation({ mutationFn: analyzeChatReceipt });
+
+/** 대화창 가계부 영수증 분석 */
+export const useAnalyzeChatExpenseReceipt = () =>
+  useMutation({ mutationFn: analyzeChatExpenseReceipt });
 
 /** 대화창 검사결과지 PDF 분석 */
 export const useAnalyzeChatLabPdf = () =>
@@ -285,6 +300,21 @@ export const useSaveReceiptResult = () => {
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
       queryClient.invalidateQueries({
+        queryKey: aiKeys.detail(aiCnvrsRoomSn),
+      });
+    },
+  });
+};
+
+/** 대화창 가계부 영수증 지출 카드(expense-card): 요약 메시지가 붙은 대화 목록·상세 갱신 */
+export const useSaveExpenseCard = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: saveExpenseCard,
+    onSuccess: ({ aiCnvrsRoomSn }) => {
+      queryClient.invalidateQueries({ queryKey: aiKeys.lists });
+      return queryClient.invalidateQueries({
         queryKey: aiKeys.detail(aiCnvrsRoomSn),
       });
     },
