@@ -10,6 +10,7 @@ import ConversationMessages from '@/features/ai/chat/ConversationMessages';
 import AnswerBubble from '@/features/ai/chat/AnswerBubble';
 import {
   LIVE_ANSWER_KEY,
+  markRevealed,
   messageTypingKey,
   useIsRevealing,
 } from '@/features/ai/chat/useTypewriter';
@@ -440,7 +441,10 @@ export default function AiChatScreen({
   const [photoPreviews, setPhotoPreviews] = useState({});
   /** 만든 미리보기 주소: 저장 메시지가 계속 쓰므로 화면을 떠날 때 한꺼번에 해제 */
   const previewUrlsRef = useRef([]);
-  /** 이동 안내 상태 */
+  /**
+   * 이동 안내 상태 { path, label, isModal, id, status, msgSn }
+   * - msgSn: 서버가 이 턴에 저장한 이동 안내 메시지. 이동 안내 말풍선이 떠 있는 동안은 목록에서 숨긴다(같은 안내가 두 번 보이지 않게)
+   */
   const [route, setRoute] = useState(null);
   /** 저장하지 않는 안내: 변환표에 없는 화면(fallback)·영수증 판정(receipt) */
   const [notice, setNotice] = useState(null);
@@ -578,7 +582,10 @@ export default function AiChatScreen({
     if (intent?.kind === 'ROUTE') {
       const nextRoute = toRoute(intent);
       if (nextRoute) {
-        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting' });
+        const msgSn = result.message?.aiCnvrsMsgSn ?? null;
+        /** 숨겼다가 나중에(다음 메시지·방 다시 열기) 보일 때 글자를 다시 펼치지 않게 */
+        if (msgSn != null) markRevealed(messageTypingKey(msgSn));
+        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting', msgSn });
         setFallback(resetFallback(aiCnvrsRoomSn));
       } else {
         setNotice('fallback');
@@ -1104,6 +1111,7 @@ export default function AiChatScreen({
                   ...(conversation?.messages ?? []).filter(
                     (message) =>
                       !answer.hiddenMsgSns.includes(message.aiCnvrsMsgSn) &&
+                      message.aiCnvrsMsgSn !== route?.msgSn &&
                       !isReceiptSaved(receipt.receipt, message) &&
                       !isCheckupPdfShown(checkupPdf.pdf, message),
                   ),
