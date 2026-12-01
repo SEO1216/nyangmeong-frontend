@@ -384,27 +384,34 @@ export function useActionCards({ onAgentReady } = {}) {
     }
   };
 
-  /** 카드 [확인]: 확인 말("등록해 줘")과 같은 실행 */
-  const confirm = (aiCnvrsRoomSn, key) => {
-    const item = actionCards.find((target) => target.key === key);
-    if (!item || item.status !== 'pending' || item.isBusy || item.unsaved) {
-      return;
-    }
-    run(aiCnvrsRoomSn, item);
+  /** 처리할 수 있는 카드: key 하나 또는 key 목록(한 박스 카드, FN-AIM-012-04) */
+  const actableItems = (keys) =>
+    [keys]
+      .flat()
+      .map((key) => actionCards.find((target) => target.key === key))
+      .filter(
+        (item) =>
+          item && item.status === 'pending' && !item.isBusy && !item.unsaved,
+      );
+
+  /**
+   * 카드 [확인]: 확인 말("등록해 줘")과 같은 실행
+   * - 한 박스 카드는 key 목록: 순서대로 실행하고 하나가 실패해도 나머지를 이어 실행(execute와 같다)
+   */
+  const confirm = async (aiCnvrsRoomSn, keys) => {
+    for (const item of actableItems(keys)) await run(aiCnvrsRoomSn, item);
   };
 
-  /** 카드 [취소]: Java 없이 취소 결과만 저장 */
-  const cancel = (aiCnvrsRoomSn, key) => {
-    const item = actionCards.find((target) => target.key === key);
-    if (!item || item.status !== 'pending' || item.isBusy || item.unsaved) {
-      return;
+  /** 카드 [취소]: Java 없이 취소 결과만 저장. 한 박스 카드는 순서대로 모두 */
+  const cancel = async (aiCnvrsRoomSn, keys) => {
+    for (const item of actableItems(keys)) {
+      await saveResult(
+        aiCnvrsRoomSn,
+        item,
+        ACTION_STATUS.CANCELED,
+        jsonInput(item.card, item.input),
+      );
     }
-    saveResult(
-      aiCnvrsRoomSn,
-      item,
-      ACTION_STATUS.CANCELED,
-      jsonInput(item.card, item.input),
-    );
   };
 
   /** 카드 안에서 고른 값(검사 수치의 검진기록): 그 칸의 서버 오류는 지운다 */

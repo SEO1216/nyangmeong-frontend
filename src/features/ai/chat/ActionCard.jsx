@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Info,
 } from 'lucide-react';
+import AnalyzingStatus from '@/components/AnalyzingStatus';
 import {
   BTN_DANGER,
   BTN_PRIMARY,
@@ -35,10 +36,23 @@ const calendarPath = (petSn, isCareItem) => {
 };
 
 /**
+ * 바로 실행 중 줄(추가-1, 사람 요청 2026-12-01): 카드 없이 실행하는 동안 결과 줄 자리에 "{도구 이름} 처리 중이에요…"
+ * - 대화창의 다른 로딩과 같은 쉬머(AnalyzingStatus, 추가-3), 끝의 "…"는 AnalyzingStatus가 붙인다
+ * - 실행·결과 저장이 끝나면 결과 줄로 바뀐다
+ */
+export function BusyLine({ label }) {
+  return (
+    <p role="status" className="text-base leading-6">
+      <AnalyzingStatus>{label ?? '요청'} 처리 중이에요</AnalyzingStatus>
+    </p>
+  );
+}
+
+/**
  * 결과 줄: 저장한 요약 메시지와 같은 글, 등록 직후에는 그 아래 오른쪽에 케어 캘린더 바로가기
  * - 결과는 이 창에서 처리한 카드에만 있어(카드는 저장되지 않음) 처음 그릴 때가 곧 방금 받은 때: 글자를 펼치고, 다 펼친 뒤 바로가기
  */
-function ResultLine({
+export function ResultLine({
   status,
   text,
   hasCalendarLink,
@@ -78,12 +92,90 @@ function ResultLine({
 }
 
 /**
+ * 카드 아래 상태 줄: 처리 중 · 카드에 안 보이는 칸 오류 · 결과 저장 실패 [다시 시도]
+ * - 한 박스 카드(ActionCardGroup)도 카드 블록마다 같이 쓴다
+ */
+export function CardStatusLines({ item, onRetrySave }) {
+  const { card, input, isBusy, fieldErrors } = item;
+  const shownFields = errorFieldsShown(card, input);
+  const errorLines = Object.entries(fieldErrors)
+    .filter(([field]) => !shownFields.includes(field))
+    .map(([field, message]) => `${actionFieldName(field)}: ${message}`);
+  if (item.formError) errorLines.push(item.formError);
+  return (
+    <>
+      {isBusy && (
+        <p role="status" className="text-sm leading-[22px] text-subtle">
+          {card.label ?? '요청'}을(를) 처리하고 있어요…
+        </p>
+      )}
+      {errorLines.length > 0 && (
+        <ul
+          role="alert"
+          className="flex flex-col gap-1 text-sm leading-[22px] text-danger"
+        >
+          {errorLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {item.unsaved && (
+        <p
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[22px] text-danger"
+        >
+          결과를 저장하지 못했어요.
+          <button
+            type="button"
+            disabled={isBusy}
+            className="font-semibold text-brand-600 underline disabled:opacity-60"
+            onClick={onRetrySave}
+          >
+            다시 시도
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** [취소]·[확인] 버튼 줄: 버튼 글·빨강은 카드 동사(actionButton) */
+export function CardButtons({
+  button,
+  isLocked,
+  isConfirmDisabled,
+  onCancel,
+  onConfirm,
+}) {
+  return (
+    <div className="flex justify-end gap-2 border-t border-line pt-3 max-[760px]:[&>button]:flex-1">
+      <button
+        type="button"
+        className={BTN_SECONDARY}
+        disabled={isLocked}
+        onClick={onCancel}
+      >
+        취소
+      </button>
+      <button
+        type="button"
+        className={button.isDanger ? BTN_DANGER : BTN_PRIMARY}
+        disabled={isConfirmDisabled}
+        onClick={onConfirm}
+      >
+        {button.text}
+      </button>
+    </div>
+  );
+}
+
+/**
  * [확인 카드(2단계 쓰기)]: 칸 이름·값 카드와 [확인]·[취소](사람 결정 2026-11-24, 11-13 "요약 글·말로 확인"을 바꿈)
  * - 처리 전 가장 최근 카드: 제목·안내·칸·버튼. 말로 하는 확인("등록해 줘")·취소·고치기도 그대로
  * - [확인]은 빈 필수 칸·처리 중·답변 중이면 비활성, 가장 최근 카드가 아니면 버튼 없음
  * - 처리한 카드: 결과 요약 메시지 자리에 결과 줄(케어 캘린더 바로가기 포함)
  * - 지난 카드·버린 카드는 그리지 않는다
- * - 받자마자 실행하는 카드(isAuto)는 실행·결과 저장 중에 그리지 않는다(결과 줄만, 사람 결정 2026-11-27)
+ * - 받자마자 실행하는 카드(isAuto)는 실행·결과 저장 중에 카드 대신 "처리 중이에요" 줄(추가-1), 끝나면 결과 줄만(사람 결정 2026-11-27)
  * - 삭제 카드(DELETE): 칸 대신 대상 글(targetText) 한 줄(비면 회색 "무엇을 지울지 말로 알려 주세요"), [확인] 대신 빨간 [삭제]
  * - delete_로 시작하는 POST 도구(조건 전체 삭제): 칸은 그대로, 버튼만 빨간 [삭제]
  * - 카드에 동사(verb)가 오면 버튼 글을 그 동사로, 빨강은 삭제·해제·거절만(actionButton, 2026-12-01)
@@ -123,17 +215,23 @@ export default function ActionCard({
     );
   }
 
+  if (status === 'pending' && item.isAuto && isBusy) {
+    return (
+      <div className="flex min-w-0 items-start gap-3">
+        <AiAvatar pet={avatarPet} />
+        <div className="max-w-[592px] rounded-[4px_18px_18px_18px] border border-line bg-white px-4 py-3 tracking-[-0.03em]">
+          <BusyLine label={card.label} />
+        </div>
+      </div>
+    );
+  }
+
   const isShown =
     status === 'pending' &&
     !(item.isAuto && isBusy) &&
     (isActive || item.unsaved || isBusy);
   if (!isShown) return null;
 
-  const shownFields = errorFieldsShown(card, input);
-  const errorLines = Object.entries(fieldErrors)
-    .filter(([field]) => !shownFields.includes(field))
-    .map(([field, message]) => `${actionFieldName(field)}: ${message}`);
-  if (item.formError) errorLines.push(item.formError);
   const isLocked = isBusy || Boolean(item.unsaved) || isChoiceDisabled;
   const isConfirmDisabled = isLocked || missingFields(card, input).length > 0;
   const hasButtons = isActive && !item.unsaved;
@@ -183,56 +281,15 @@ export default function ActionCard({
             isPhotoAsked={item.isPhotoAsked}
           />
         )}
-        {isBusy && (
-          <p role="status" className="text-sm leading-[22px] text-subtle">
-            {card.label ?? '요청'}을(를) 처리하고 있어요…
-          </p>
-        )}
-        {errorLines.length > 0 && (
-          <ul
-            role="alert"
-            className="flex flex-col gap-1 text-sm leading-[22px] text-danger"
-          >
-            {errorLines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {item.unsaved && (
-          <p
-            role="alert"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[22px] text-danger"
-          >
-            결과를 저장하지 못했어요.
-            <button
-              type="button"
-              disabled={isBusy}
-              className="font-semibold text-brand-600 underline disabled:opacity-60"
-              onClick={onRetrySave}
-            >
-              다시 시도
-            </button>
-          </p>
-        )}
+        <CardStatusLines item={item} onRetrySave={onRetrySave} />
         {hasButtons && (
-          <div className="flex justify-end gap-2 border-t border-line pt-3 max-[760px]:[&>button]:flex-1">
-            <button
-              type="button"
-              className={BTN_SECONDARY}
-              disabled={isLocked}
-              onClick={onCancel}
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              className={button.isDanger ? BTN_DANGER : BTN_PRIMARY}
-              disabled={isConfirmDisabled}
-              onClick={onConfirm}
-            >
-              {button.text}
-            </button>
-          </div>
+          <CardButtons
+            button={button}
+            isLocked={isLocked}
+            isConfirmDisabled={isConfirmDisabled}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+          />
         )}
       </section>
     </div>

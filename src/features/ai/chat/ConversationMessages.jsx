@@ -1,5 +1,7 @@
 import { Image as ImageIcon } from 'lucide-react';
 import ActionCard from './ActionCard';
+import ActionCardGroup from './ActionCardGroup';
+import { groupSameTool } from './groupSameTool';
 import AnswerBubble from './AnswerBubble';
 import {
   LIVE_ANSWER_KEY,
@@ -170,36 +172,63 @@ export default function ConversationMessages({
   children,
 }) {
   const lastSn = messages.at(-1)?.aiCnvrsMsgSn;
+  /** 같은 응답의 같은 도구 카드는 한 덩어리로(FN-AIM-012-04): 덩어리 단위로 자리를 정한다 */
+  const units = groupSameTool(actionCards, messages);
   const { replaced, after, atEnd, afterChildren, deferred } = placeCards(
     messages,
-    actionCards,
+    units,
   );
+  /** 한 박스로 모은 결과 메시지: 목록에서 따로 그리지 않는다 */
+  const hidden = new Set(units.flatMap((unit) => unit.hiddenSns));
 
   /** 케어 캘린더 바로가기: 등록 도구 결과가 방금 저장된 마지막 메시지일 때만(FN-AIM-012-15) */
   /** anchorKey: 영수증 요약 말풍선처럼 요약 메시지 키로 알리는 글도 같이 기다린다 */
-  const renderCard = (item, revealKey = null, anchorKey = null) => (
-    <RevealGate key={`card-${item.key}`} revealKey={anchorKey}>
+  const renderCard = (unit, revealKey = null, anchorKey = null) => (
+    <RevealGate key={`card-${unit.key}`} revealKey={anchorKey}>
       <RevealGate revealKey={revealKey}>
         <li className="empty:hidden">
-          <ActionCard
-            item={item}
-            isActive={item.group === latestGroupKey}
-            hasCalendarLink={
-              CALENDAR_TOOLS.includes(item.card.tool) &&
-              item.resultMsgSn != null &&
-              item.resultMsgSn === lastSn
-            }
-            isChoiceDisabled={isChoiceDisabled}
-            onChoosePet={onChoosePet}
-            onConfirm={() => onConfirmAction(item.key)}
-            onCancel={() => onCancelAction(item.key)}
-            onChangeInput={(patch) => onChangeAction(item.key, patch)}
-            onRetrySave={() => onRetryAction(item.key)}
-            avatarPet={avatarPet}
-          />
+          {unit.items.length > 1 ? (
+            <ActionCardGroup
+              items={unit.items}
+              isActive={unit.items[0].group === latestGroupKey}
+              hasCalendarLink={
+                CALENDAR_TOOLS.includes(unit.items[0].card.tool) &&
+                unit.items.at(-1).resultMsgSn != null &&
+                unit.items.some((item) => item.resultMsgSn === lastSn)
+              }
+              isChoiceDisabled={isChoiceDisabled}
+              onChoosePet={onChoosePet}
+              onConfirm={onConfirmAction}
+              onCancel={onCancelAction}
+              onChangeInput={onChangeAction}
+              onRetrySave={onRetryAction}
+              avatarPet={avatarPet}
+            />
+          ) : (
+            renderOne(unit.items[0])
+          )}
         </li>
       </RevealGate>
     </RevealGate>
+  );
+
+  const renderOne = (item) => (
+    <ActionCard
+      item={item}
+      isActive={item.group === latestGroupKey}
+      hasCalendarLink={
+        CALENDAR_TOOLS.includes(item.card.tool) &&
+        item.resultMsgSn != null &&
+        item.resultMsgSn === lastSn
+      }
+      isChoiceDisabled={isChoiceDisabled}
+      onChoosePet={onChoosePet}
+      onConfirm={() => onConfirmAction(item.key)}
+      onCancel={() => onCancelAction(item.key)}
+      onChangeInput={(patch) => onChangeAction(item.key, patch)}
+      onRetrySave={() => onRetryAction(item.key)}
+      avatarPet={avatarPet}
+    />
   );
 
   const renderMessage = (message) => {
@@ -270,8 +299,12 @@ export default function ConversationMessages({
       {messages.map((message) => {
         if (deferred.has(message.aiCnvrsMsgSn)) return null;
         const resultCard = replaced.get(message.aiCnvrsMsgSn);
+        let own = null;
+        if (resultCard) own = renderCard(resultCard);
+        else if (!hidden.has(message.aiCnvrsMsgSn))
+          own = renderMessage(message);
         return [
-          resultCard ? renderCard(resultCard) : renderMessage(message),
+          own,
           ...(after.get(message.aiCnvrsMsgSn) ?? []).map((card) =>
             renderCard(card, messageTypingKey(message.aiCnvrsMsgSn)),
           ),
