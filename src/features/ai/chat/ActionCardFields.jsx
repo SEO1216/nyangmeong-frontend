@@ -31,7 +31,11 @@ import {
   useChatSentInvitations,
   useChatShopItems,
 } from '../queries';
-import { actionFieldName, actionValueName } from '../shared/actionFields';
+import {
+  actionFieldName,
+  actionFieldUnit,
+  actionValueName,
+} from '../shared/actionFields';
 import {
   ACCEPT_INVITATION_TOOL,
   CANCEL_INVITATION_TOOL,
@@ -63,6 +67,23 @@ import {
 const LABEL_CLASS = 'text-sm leading-[22px] break-keep text-subtle';
 const VALUE_CLASS = 'min-w-0 break-words text-base leading-6 text-ink';
 const MISSING = '입력해 주세요';
+/** 빈 필수 칸 글: 다른 빈 칸 안내(입력칸 아래 14px)와 같은 크기(차이 B2) */
+const MISSING_CLASS = 'text-sm leading-[22px] text-danger';
+/** 카드에서 채울 수 없는 칸의 채우는 법 */
+const SPOKEN_HINT = '말로 알려 주세요';
+
+/**
+ * 카드에서 채울 수 없는 빈 필수 칸(번호 목록·목록 칸·초대·품종·관찰 항목·장소): 빨간 "입력해 주세요" + 회색 채우는 법(차이 B2)
+ */
+function SpokenMissing({ hint = SPOKEN_HINT }) {
+  return (
+    <span className="flex flex-col">
+      <span className={MISSING_CLASS}>{MISSING}</span>
+      <span className="text-sm leading-[22px] text-subtle">{hint}</span>
+    </span>
+  );
+}
+
 /** 칩·드롭다운으로 고르는 빈 칸(코드·예/아니요·값 목록) */
 const PICK_MISSING = '골라 주세요';
 /** 사진 칸만 빈 채로 확인 말("등록해 줘")이 왔을 때 */
@@ -95,8 +116,15 @@ const formatNumber = (value) => {
     : String(value);
 };
 
-/** 칸 값 표시: 코드는 이름, 참거짓은 예/아니요, 날짜·일시는 요일까지(시간 입력 아니요면 날짜만) */
-const formatValue = (param, value, input) => {
+/** Y/N 글 칸(…Yn, type string): 예/아니요로(차이 C3) */
+const YN_NAMES = { Y: '예', N: '아니요' };
+
+/**
+ * 칸 값 표시: 코드는 이름, 참거짓·Y/N 글은 예/아니요, 날짜·일시는 요일까지(시간 입력 아니요면 날짜만)
+ * - 숫자는 단위를 값 뒤에 붙인다("4.2kg", 차이 C4)
+ */
+const formatValue = (param, value, input, field) => {
+  if (/Yn$/.test(field ?? '') && YN_NAMES[value]) return YN_NAMES[value];
   switch (param.type) {
     case 'code':
       return param.codes?.find((code) => code.cd === value)?.nm ?? value;
@@ -112,7 +140,7 @@ const formatValue = (param, value, input) => {
     case 'int':
     case 'long':
     case 'decimal':
-      return formatNumber(value);
+      return `${formatNumber(value)}${actionFieldUnit(field, input)}`;
     default:
       return String(value);
   }
@@ -203,8 +231,9 @@ function InspectionTable({ card, values }) {
 const EDITABLE_ITEM_TYPES = ['code'];
 
 /**
- * 목록 칸(지출 줄 등): 줄마다 칸 이름 값을 잇는다, 번호 칸·서버가 만드는 칸·빈 칸은 뺀다
- * - 반려동물 번호(petSn)가 있는 줄은 이름을 앞에 둔다, 줄 안 목록 칸(처방약 등)은 건수
+ * 목록 칸(지출 줄 등): 한 줄 = 반려동물 하나, 이름 굵게 + 아래 "칸 이름 값" 작은 줄들(차이 C1). 번호 칸·서버가 만드는 칸·빈 칸은 뺀다
+ * - 반려동물 이름을 못 찾으면 이름 줄 없이 칸 줄만, 줄 안 목록 칸(처방약 등)은 건수
+ * - 칸이 같은 여러 줄(검사 수치)은 InspectionTable
  * - 카드를 받을 때 비어 있던 줄 안 필수 코드 칸(receipt-card의 pets[n].ckupTypeCd)은 그 줄 아래에서 고른다(추가-3)
  */
 function ArrayItems({
@@ -243,23 +272,29 @@ function ArrayItems({
       {values.map((value, index) => {
         const editable = editableOf(index);
         const editableSubs = editable.map(([sub]) => sub);
-        const text = [
-          ...(value.petSn != null && petName(value.petSn)
-            ? [petName(value.petSn)]
-            : []),
-          ...itemParams
-            .filter(
-              ([sub]) => !editableSubs.includes(sub) && !isEmpty(value[sub]),
-            )
-            .map(([sub, itemParam]) =>
-              itemParam.type === 'array' && Array.isArray(value[sub])
-                ? `${actionFieldName(sub)} ${value[sub].length}건`
-                : `${actionFieldName(sub)} ${formatValue(itemParam, value[sub], input)}`,
-            ),
-        ].join(' · ');
+        const name = value.petSn != null ? petName(value.petSn) : null;
+        const subRows = itemParams
+          .filter(
+            ([sub]) => !editableSubs.includes(sub) && !isEmpty(value[sub]),
+          )
+          .map(([sub, itemParam]) => [
+            sub,
+            itemParam.type === 'array' && Array.isArray(value[sub])
+              ? `${value[sub].length}건`
+              : formatValue(itemParam, value[sub], input, sub),
+          ]);
         return (
-          <li key={index} className="flex flex-col gap-2">
-            <span className="whitespace-pre-wrap">{text}</span>
+          <li key={index} className="flex flex-col gap-1">
+            {name && <span className="font-semibold">{name}</span>}
+            {subRows.map(([sub, text]) => (
+              <span
+                key={sub}
+                className="text-sm leading-[22px] whitespace-pre-wrap text-ink-2"
+              >
+                <span className="text-subtle">{actionFieldName(sub)}</span>{' '}
+                {text}
+              </span>
+            ))}
             {editable.map(([sub, itemParam]) => {
               const isMissing = isEmpty(value[sub]);
               return (
@@ -267,6 +302,7 @@ function ArrayItems({
                   <span className={LABEL_CLASS}>{actionFieldName(sub)}</span>
                   <EditableValue
                     card={card}
+                    input={input}
                     field={sub}
                     param={itemParam}
                     value={value[sub]}
@@ -318,7 +354,8 @@ function CheckupValue({ input, isDisabled, onChange }) {
     const checkup = checkups.find(
       (item) => item.ckupRcdSn === Number(input.ckupRcdSn),
     );
-    return checkup ? checkupName(checkup) : `검진기록 ${input.ckupRcdSn}`;
+    /** 못 찾은 번호는 회원에게 뜻이 없어 "1개"(차이 C2) */
+    return checkup ? checkupName(checkup) : '1개';
   }
   if (checkups.length === 0) {
     return <span className="text-danger">검진기록이 없어요</span>;
@@ -345,8 +382,7 @@ function CheckupValue({ input, isDisabled, onChange }) {
 /** 관찰 기록을 추가할 관찰 항목: "항목명 · 부위 · 세부 위치" */
 function ObservationItemValue({ petSn, obsrvArtclSn }) {
   const { data: items, isPending, isError } = useChatObservationItems(petSn);
-  if (isEmpty(obsrvArtclSn))
-    return <span className="text-danger">{MISSING}</span>;
+  if (isEmpty(obsrvArtclSn)) return <SpokenMissing />;
   if (isPending) return <span className="text-subtle">불러오는 중…</span>;
   if (isError) {
     return <span className="text-danger">관찰 항목을 불러오지 못했어요</span>;
@@ -354,7 +390,7 @@ function ObservationItemValue({ petSn, obsrvArtclSn }) {
   const item = items.find(
     (target) => target.obsrvArtclSn === Number(obsrvArtclSn),
   );
-  if (!item) return `관찰 항목 ${obsrvArtclSn}`;
+  if (!item) return '1개';
   /** 부위와 세부 위치가 같으면("등 · 등") 한 번만 */
   const names = [item.obsrvArtclNm, item.obsrvRegnCdNm, item.obsrvRegnDtlNm]
     .map((name) => name?.trim())
@@ -488,12 +524,10 @@ function ReceivedInvitationValue({ jntBrupInvtnSn, hasPets }) {
   const { data, isPending, isError } = useChatReceivedInvitation(
     jntBrupInvtnSn ?? null,
   );
-  if (isEmpty(jntBrupInvtnSn)) {
-    return <span className="text-danger">{MISSING}</span>;
-  }
+  if (isEmpty(jntBrupInvtnSn)) return <SpokenMissing />;
   if (isPending) return <span className="text-subtle">{LOADING}</span>;
   /** 처리한 초대는 보낸 사람이 비어 올 수 있다 */
-  if (isError || !data?.sndrMbrNcnm) return `초대 ${jntBrupInvtnSn}`;
+  if (isError || !data?.sndrMbrNcnm) return '1개';
   const pets = invitationPetNames(data);
   return [`${data.sndrMbrNcnm}님의 초대`, hasPets && pets]
     .filter(Boolean)
@@ -503,14 +537,12 @@ function ReceivedInvitationValue({ jntBrupInvtnSn, hasPets }) {
 /** 보낸 초대(취소): "받는 이메일 · 반려동물 이름" */
 function SentInvitationValue({ jntBrupInvtnSn }) {
   const { data, isPending, isError } = useChatSentInvitations();
-  if (isEmpty(jntBrupInvtnSn)) {
-    return <span className="text-danger">{MISSING}</span>;
-  }
+  if (isEmpty(jntBrupInvtnSn)) return <SpokenMissing />;
   if (isPending) return <span className="text-subtle">{LOADING}</span>;
   const invitation = isError
     ? null
     : data?.find((item) => item.jntBrupInvtnSn === Number(jntBrupInvtnSn));
-  if (!invitation) return `초대 ${jntBrupInvtnSn}`;
+  if (!invitation) return '1개';
   return [invitation.invtnTrgtEml, invitationPetNames(invitation)]
     .filter(Boolean)
     .join(' · ');
@@ -534,16 +566,8 @@ function InvitationValue({ card, input }) {
  * - 번호는 카드에서 고를 수 없어 비었으면 말로 알려 달라고 한다
  */
 function PlaceValue({ card, plcSn }) {
-  if (isEmpty(plcSn)) {
-    return (
-      <div className="flex flex-col gap-1">
-        <span className="text-danger">{MISSING}</span>
-        <span className="text-sm leading-[22px] text-subtle">
-          어느 장소인지 말로 알려 주세요
-        </span>
-      </div>
-    );
-  }
+  if (isEmpty(plcSn))
+    return <SpokenMissing hint="어느 장소인지 말로 알려 주세요" />;
   return card.targetText || `장소 번호 ${plcSn}`;
 }
 
@@ -562,7 +586,7 @@ function BreedValue({ input }) {
   );
   if (!hasSn) {
     return isEmpty(input.vrtyDrctInptNm) ? (
-      <span className="text-danger">{MISSING}</span>
+      <SpokenMissing />
     ) : (
       `${input.vrtyDrctInptNm}(직접 입력)`
     );
@@ -575,6 +599,10 @@ function BreedValue({ input }) {
     : data?.find((item) => item.vrtySn === Number(input.vrtySn));
   return breed?.vrtyNm ?? `품종 ${input.vrtySn}`;
 }
+
+/** 반려동물 이름 칩 글: 같은 이름이면 종류·품종까지, 길면 말줄임(전체는 title) */
+const petChipText = (pet) =>
+  [pet.petNm, pet.petSeNm, pet.vrtyNm].filter(Boolean).join(' · ');
 
 /** 칩으로 고르는 칸이 이보다 많으면 펼침 목록 */
 const MAX_CHIP_COUNT = 6;
@@ -664,6 +692,7 @@ const isChipParam = (param) =>
 
 function EditableValue({
   card,
+  input,
   field,
   param,
   value,
@@ -802,13 +831,24 @@ function EditableValue({
       />
     );
   }
-  return (
+  const inputBox = (
     <input
       {...props}
       type={isEmail ? 'email' : 'text'}
       inputMode={isNumber ? 'decimal' : undefined}
-      className={`${INPUT} ${CARD_INPUT_HEIGHT} ${MISSING_PLACEHOLDER}`}
+      className={`${INPUT} min-w-0 ${CARD_INPUT_HEIGHT} ${MISSING_PLACEHOLDER}`}
     />
+  );
+  /** 단위가 있는 숫자 칸: 입력칸 오른쪽에 단위 글자(차이 C4) */
+  const unit = isNumber ? actionFieldUnit(field, input) : '';
+  if (!unit) return inputBox;
+  return (
+    <div className="flex items-center gap-2">
+      {inputBox}
+      <span className="shrink-0 text-base leading-[1.25] text-ink-2">
+        {unit}
+      </span>
+    </div>
   );
 }
 
@@ -914,10 +954,25 @@ function PhotoField({
 }
 
 /**
+ * 입력하는 줄의 칸 이름 위 여백: 이름(22px)을 입력 높이 가운데에 맞춘다(761 이상, 760 이하는 이름이 위로 올라간다)
+ * - 입력칸·펼침 목록·날짜 40px, 칩 36px, 반려동물 이름 칩 32px
+ */
+const LABEL_OFFSET = {
+  input: 'min-[761px]:pt-[9px]',
+  chip: 'min-[761px]:pt-[7px]',
+  petChip: 'pt-[5px]',
+};
+
+/** 입력하는 칸의 이름 위 여백 종류: 칩이면 칩 높이, 나머지(입력칸·여러 줄 글 첫 줄·펼침 목록·날짜)는 입력 높이 */
+const labelOffsetOf = (param) =>
+  isChipParam(param) ? LABEL_OFFSET.chip : LABEL_OFFSET.input;
+
+/**
  * 칸 한 줄: 이름 | 값, 서버 칸 오류는 값 아래
  * - isStacked: 카드에서 입력하는 줄은 760 미만에서 이름을 위로 올려 입력이 카드 폭을 다 쓴다(시간 3칸이 넘치지 않게)
+ * - labelOffset: 입력하는 줄은 이름을 입력 높이 가운데에(사람 요청 2026-12-01 "칸 이름이 위쪽에 붙어 보임")
  */
-function Row({ label, error, isStacked = false, children }) {
+function Row({ label, error, isStacked = false, labelOffset = '', children }) {
   const columns = isStacked
     ? 'max-[760px]:grid-cols-1 max-[760px]:gap-y-1'
     : 'max-[760px]:grid-cols-[88px_minmax(0,1fr)]';
@@ -925,7 +980,7 @@ function Row({ label, error, isStacked = false, children }) {
     <div
       className={`grid grid-cols-[104px_minmax(0,1fr)] items-start gap-x-3 ${columns}`}
     >
-      <dt className={`${LABEL_CLASS} pt-px`}>{label}</dt>
+      <dt className={`${LABEL_CLASS} ${labelOffset || 'pt-px'}`}>{label}</dt>
       <dd className={VALUE_CLASS}>
         {children}
         {error && (
@@ -976,6 +1031,8 @@ export default function ActionCardFields({
     card.petChoices.find((pet) => pet.petSn === input.petSn)?.petNm;
   const hasPetChips = isActive && hasPetChoice(card) && input.petSn == null;
   const missing = missingFields(card, input);
+  /** 빈 필수 반려동물 칩: 다른 빈 칩처럼 빨간 테두리·글자(사람 결정 2026-12-01) */
+  const isPetMissing = missing.includes('petSn');
   /** 반려동물 줄: 선택 칸(필수 아님)이 비면 다른 선택 칸처럼 숨김(예: 지출 조건 삭제의 빈 반려동물 = 전체) */
   const isPetRowShown =
     'petSn' in card.params &&
@@ -998,7 +1055,11 @@ export default function ActionCardFields({
   return (
     <dl className="flex flex-col gap-2">
       {isPetRowShown && (
-        <Row label="반려동물" error={fieldErrors.petSn}>
+        <Row
+          label="반려동물"
+          error={fieldErrors.petSn}
+          labelOffset={hasPetChips ? LABEL_OFFSET.petChip : ''}
+        >
           {input.petSn != null && (petNm ?? '')}
           {hasPetChips && (
             <div className="flex flex-wrap gap-2">
@@ -1007,19 +1068,20 @@ export default function ActionCardFields({
                   key={pet.petSn}
                   type="button"
                   disabled={isDisabled}
-                  className="h-8 rounded-full border border-line bg-white px-3 text-sm leading-[1.25] text-ink-2 enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  title={petChipText(pet)}
+                  className={`h-8 max-w-full truncate rounded-full border bg-white px-3 text-sm leading-[1.25] enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isPetMissing
+                      ? 'border-danger text-danger'
+                      : 'border-line text-ink-2'
+                  }`}
                   onClick={() => onChoosePet(pet)}
                 >
-                  {[pet.petNm, pet.petSeNm, pet.vrtyNm]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {petChipText(pet)}
                 </button>
               ))}
             </div>
           )}
-          {input.petSn == null && !hasPetChips && (
-            <span className="text-danger">{MISSING}</span>
-          )}
+          {input.petSn == null && !hasPetChips && <SpokenMissing />}
         </Row>
       )}
       {hasObservationItemRow(card) && (
@@ -1070,6 +1132,7 @@ export default function ActionCardFields({
               <div className="flex flex-col gap-1">
                 <EditableValue
                   card={card}
+                  input={input}
                   field={field}
                   param={param}
                   value={value}
@@ -1085,7 +1148,7 @@ export default function ActionCardFields({
               </div>
             );
           } else if (isMissing) {
-            content = <span className="text-danger">{MISSING}</span>;
+            content = <SpokenMissing />;
           } else if (hasValues(param)) {
             content = valuesText(field, param, value);
           } else if (isNumberList(param) && Array.isArray(value)) {
@@ -1114,7 +1177,7 @@ export default function ActionCardFields({
           } else {
             content = (
               <span className="whitespace-pre-wrap">
-                {formatValue(param, value, input)}
+                {formatValue(param, value, input, field)}
               </span>
             );
           }
@@ -1123,6 +1186,7 @@ export default function ActionCardFields({
               key={field}
               label={actionFieldName(field)}
               isStacked={isEditable}
+              labelOffset={isEditable ? labelOffsetOf(param) : ''}
               error={fieldErrors[field]}
             >
               {content}

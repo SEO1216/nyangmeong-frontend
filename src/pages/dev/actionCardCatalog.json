@@ -2,6 +2,7 @@
   {
     "tool": "accept_caregiver_invitation",
     "label": "공동양육 초대 수락",
+    "verb": "수락",
     "domain": "pet",
     "call": {
       "method": "POST",
@@ -26,6 +27,7 @@
   {
     "tool": "cancel_care_completion",
     "label": "케어 완료 취소",
+    "verb": "취소",
     "domain": "health",
     "call": {
       "method": "DELETE",
@@ -48,6 +50,7 @@
   {
     "tool": "cancel_caregiver_invitation",
     "label": "공동양육 초대 취소",
+    "verb": "진행",
     "domain": "pet",
     "call": {
       "method": "POST",
@@ -65,6 +68,7 @@
   {
     "tool": "cancel_last_dose",
     "label": "마지막 투약 취소",
+    "verb": "취소",
     "domain": "health",
     "call": {
       "method": "DELETE",
@@ -228,6 +232,7 @@
   {
     "tool": "delete_expenses_by_condition",
     "label": "지출 조건 삭제",
+    "verb": "삭제",
     "domain": "expense",
     "call": {
       "method": "POST",
@@ -1433,6 +1438,7 @@
   {
     "tool": "draft_item_purchase",
     "label": "아이템 구매",
+    "verb": "구매",
     "domain": "pet",
     "call": {
       "method": "POST",
@@ -1503,6 +1509,7 @@
   {
     "tool": "draft_notification_settings",
     "label": "알림 설정 변경",
+    "verb": "변경",
     "domain": "notification",
     "call": {
       "method": "PUT",
@@ -2472,6 +2479,7 @@
   {
     "tool": "draft_receipt_save",
     "label": "영수증 저장",
+    "verb": "저장",
     "domain": "expense",
     "call": {
       "method": "POST",
@@ -2989,6 +2997,7 @@
   {
     "tool": "end_observation_item",
     "label": "관찰 종료",
+    "verb": "종료",
     "domain": "health",
     "call": {
       "method": "POST",
@@ -3039,6 +3048,7 @@
   {
     "tool": "mark_service_tutorial_viewed",
     "label": "튜토리얼 그만 보기",
+    "verb": "저장",
     "domain": "member",
     "call": {
       "method": "PUT",
@@ -3050,6 +3060,7 @@
   {
     "tool": "reject_caregiver_invitation",
     "label": "공동양육 초대 거절",
+    "verb": "거절",
     "domain": "pet",
     "call": {
       "method": "POST",
@@ -3067,6 +3078,7 @@
   {
     "tool": "set_representative_pet",
     "label": "대표 반려동물 지정",
+    "verb": "지정",
     "domain": "pet",
     "call": {
       "method": "POST",
@@ -3084,6 +3096,7 @@
   {
     "tool": "unlink_caregiver",
     "label": "공동양육 해제",
+    "verb": "해제",
     "domain": "pet",
     "call": {
       "method": "DELETE",

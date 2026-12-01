@@ -11,6 +11,12 @@ import { addDays, addMonths, getTodayYmd } from '@/utils/formatDate';
  */
 const OMITTED_FIELDS = ['schdlSrcCd', 'rprsIconId'];
 
+/**
+ * 값은 보내지만 카드 줄로 보이지 않는 칸(차이 A, 사람 결정 2026-12-01)
+ * - 지출 입력 방식(expndInptMthCd)은 대화창에서 늘 직접입력이라 회원에게 뜻이 없다. 비어 오면 [확인]이 꺼지는 이유가 보이게 줄을 둔다
+ */
+export const HIDDEN_ROW_FIELDS = ['expndInptMthCd'];
+
 /** 검사 수치 저장 도구와 직접 입력 항목 코드(HLTG12 직접입력) */
 export const INSPECTION_TOOL = 'draft_inspection_values';
 const DIRECT_INPUT_ARTICLE = 'HLTC0035';
@@ -90,7 +96,11 @@ export const requiredFields = (card, input) => {
  */
 const missingItemFields = (card, input) =>
   Object.entries(card.params).flatMap(([field, param]) => {
-    if (param.type !== 'array' || !param.items || !Array.isArray(input[field])) {
+    if (
+      param.type !== 'array' ||
+      !param.items ||
+      !Array.isArray(input[field])
+    ) {
       return [];
     }
     return input[field].flatMap((row, index) =>
@@ -148,6 +158,30 @@ export const isDeleteCard = (card) =>
  */
 export const isDeleteTool = (card) =>
   isDeleteCard(card) || (card.tool?.startsWith('delete_') ?? false);
+
+/** 버튼 글로 쓰지 않는 동사: 진행(섞임)·취소(닫는 [취소]와 겹침)는 [확인] (사람 결정 2026-12-01) */
+const PLAIN_VERBS = ['등록', '수정', '진행', '취소'];
+
+/** 빨간 버튼 동사: 되돌릴 수 없는 일만 (사람 결정 2026-12-01) */
+const DANGER_VERBS = ['삭제', '해제', '거절'];
+
+/**
+ * 확인 카드 버튼 글·색(차이 F, docs/ai-action-cards.md)
+ * - card.verb(AI 카드의 도구 동사, ai tool_prompts.yaml verb)가 있으면 그 동사([해제]·[거절]·[수락]·[저장] …)
+ * - 동사가 등록·수정·진행·취소면 [확인], 빨강은 동사가 삭제·해제·거절일 때만(케어 완료 취소 DELETE도 파랑)
+ * - 동사가 없으면(AI가 아직 싣지 않음) 지우는 도구는 빨간 [삭제], 그 밖은 [확인]
+ */
+export const actionButton = (card) => {
+  const { verb } = card;
+  if (!verb) {
+    const isDanger = isDeleteTool(card);
+    return { text: isDanger ? '삭제' : '확인', isDanger };
+  }
+  return {
+    text: PLAIN_VERBS.includes(verb) ? '확인' : verb,
+    isDanger: DANGER_VERBS.includes(verb),
+  };
+};
 
 /**
  * 쿼리 번호 목록(delete_expenses의 expndSn)은 같은 이름을 되풀이해 보낸다(?expndSn=1&expndSn=2)
@@ -350,7 +384,8 @@ export const cardRows = (card, input) => {
       isMissing: missing.includes(field),
       isEditable: editable.includes(field),
     }))
-    .filter((row) => row.isMissing || !isEmptyValue(row.value));
+    .filter((row) => row.isMissing || !isEmptyValue(row.value))
+    .filter((row) => row.isMissing || !HIDDEN_ROW_FIELDS.includes(row.field));
 };
 
 /** 시간 입력 칸: 일시 칸과 짝 */
