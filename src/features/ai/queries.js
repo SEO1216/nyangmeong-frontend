@@ -1,11 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { healthKeys } from '@/features/health/queries';
 import {
   analyzeChatLabPdf,
   analyzeEye,
   analyzeSkin,
-  createChatCheckup,
-  findChatNearSchedule,
   getChatCheckups,
   getChatObservationItems,
   getChatBreeds,
@@ -26,6 +23,7 @@ import {
   saveActionResult,
   saveCheckupCard,
   saveLesionCard,
+  saveReceiptCard,
   saveReceiptResult,
 } from './api';
 
@@ -34,7 +32,6 @@ export const aiKeys = {
   list: (petSn) => ['ai', 'conversations', 'list', petSn],
   detail: (aiCnvrsRoomSn) => ['ai', 'conversations', 'detail', aiCnvrsRoomSn],
   receipt: (recptSn, petSn) => ['ai', 'receipts', recptSn, petSn],
-  checkups: ['ai', 'checkups'],
   checkupList: (petSn) => ['ai', 'checkups', petSn],
   observationItemList: (petSn) => ['ai', 'observation-items', petSn],
   /** 반려동물 쓰기 확인 카드의 이름 조회: 카드 실행이 성공하면 모두 다시 읽는다 */
@@ -264,25 +261,6 @@ export const useSaveLesionCard = () => {
   });
 };
 
-/** 대화창 검진기록 만들기: 가까운 예정 병원 일정 */
-export const useFindChatNearSchedule = () =>
-  useMutation({ mutationFn: findChatNearSchedule });
-
-/** 대화창 검진기록 만들기: 건강기록 검진·일정·케어리스트 캐시 갱신 */
-export const useCreateChatCheckup = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: createChatCheckup,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: healthKeys.checkups });
-      queryClient.invalidateQueries({ queryKey: healthKeys.schedules });
-      queryClient.invalidateQueries({ queryKey: healthKeys.careItems });
-      queryClient.invalidateQueries({ queryKey: aiKeys.checkups });
-    },
-  });
-};
-
 /** 대화창 검사결과지 결과 저장: 대화를 다시 받은 뒤 끝냄(말풍선을 걷을 때 요약이 바로 보이게) */
 export const useSaveCheckupCard = () => {
   const queryClient = useQueryClient();
@@ -304,6 +282,21 @@ export const useSaveReceiptResult = () => {
 
   return useMutation({
     mutationFn: saveReceiptResult,
+    onSuccess: ({ aiCnvrsRoomSn }) => {
+      queryClient.invalidateQueries({ queryKey: aiKeys.lists });
+      queryClient.invalidateQueries({
+        queryKey: aiKeys.detail(aiCnvrsRoomSn),
+      });
+    },
+  });
+};
+
+/** 대화창 영수증 저장 카드(receipt-card): 요약 메시지가 붙은 대화 목록·상세 갱신 */
+export const useSaveReceiptCard = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: saveReceiptCard,
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
       queryClient.invalidateQueries({

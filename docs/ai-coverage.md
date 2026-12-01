@@ -133,7 +133,7 @@
 | DELETE | `/api/pets/{}/care-items/{}/today-completion/last` | 투약 오늘 마지막 1회 취소 | `cancel_last_dose` CARD | 쓰기 카드 | `features/health/api.js` `cancelLastDose` |
 | PUT | `/api/pets/{}/care-items/indications` | 케어리스트 표시 항목 저장 |  | 쓰기 카드 후보 | `features/health/api.js` `saveCareIndications` |
 | GET | `/api/pets/{}/care-items/mission-progress` | 케어리스트 오늘 케어미션 진행 | `get_care_mission_progress` READ | 읽기 | `features/health/api.js` `getCareMissionProgress` |
-| GET | `/api/pets/{}/care-schedules` | 케어 캘린더 일정 목록 |  | 뺌(읽기 도구가 같음: list_my_care_schedules(한 마리는 petSns=1)) | `features/ai/api.js` `findChatNearSchedule`<br>`features/health/api.js` `findNearHospitalSchedule`<br>`features/health/summaryApi.js` `getInspectionName` |
+| GET | `/api/pets/{}/care-schedules` | 케어 캘린더 일정 목록 |  | 뺌(읽기 도구가 같음: list_my_care_schedules(한 마리는 petSns=1)) | `features/health/api.js` `findNearHospitalSchedule`<br>`features/health/summaryApi.js` `getInspectionName` |
 | POST | `/api/pets/{}/care-schedules` | 일정 등록 | `draft_schedule` CARD | 쓰기 카드 | `features/health/api.js` `createSchedule` |
 | DELETE | `/api/pets/{}/care-schedules/{}` | 일정 삭제 | `delete_schedule` CARD | 쓰기 카드 | `features/health/api.js` `deleteSchedule` |
 | PATCH | `/api/pets/{}/care-schedules/{}` | 일정 수정 | `draft_schedule_update` CARD | 쓰기 카드 | `features/health/api.js` `updateSchedule` |
@@ -143,7 +143,7 @@
 | GET | `/api/pets/{}/checkup-attachments/{}` | 검진기록 첨부 파일 |  | 읽기 후보 | `features/health/checkupApi.js` `getAttachmentFile` |
 | PATCH | `/api/pets/{}/checkup-attachments/{}` | 검진기록 첨부 교체·수정 |  | 쓰기 카드 후보 | `features/health/checkupApi.js` `replaceAttachment` |
 | GET | `/api/pets/{}/checkups` | 검진기록 목록 | `list_checkups` READ | 읽기 | `features/ai/api.js` `getChatCheckups`<br>`features/health/diaryApi.js` `getCheckups` |
-| POST | `/api/pets/{}/checkups` | 검진기록 직접 등록 | `draft_checkup` CARD | 쓰기 카드 | `features/ai/api.js` `createChatCheckup`<br>`features/health/diaryApi.js` `createCheckup` |
+| POST | `/api/pets/{}/checkups` | 검진기록 직접 등록 | `draft_checkup` CARD | 쓰기 카드 | `features/health/diaryApi.js` `createCheckup` |
 | DELETE | `/api/pets/{}/checkups/{}` | 검진기록 삭제 | `delete_checkup` CARD | 쓰기 카드 | `features/health/diaryApi.js` `deleteCheckup` |
 | GET | `/api/pets/{}/checkups/{}` | 검진상세 기본정보 | `get_checkup` READ | 읽기 | `features/health/diaryApi.js` `getCheckup` |
 | PATCH | `/api/pets/{}/checkups/{}` | 검진기록 수정 | `draft_checkup_update` CARD | 쓰기 카드 | `features/health/diaryApi.js` `updateCheckup` |

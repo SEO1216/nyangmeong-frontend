@@ -8,6 +8,12 @@ import ConversationHeader, {
 } from '@/features/ai/chat/ConversationHeader';
 import ConversationMessages from '@/features/ai/chat/ConversationMessages';
 import AnswerBubble from '@/features/ai/chat/AnswerBubble';
+import {
+  LIVE_ANSWER_KEY,
+  markRevealed,
+  messageTypingKey,
+  useIsRevealing,
+} from '@/features/ai/chat/useTypewriter';
 import FallbackBubble from '@/features/ai/chat/FallbackBubble';
 import ConversationSidebar from '@/features/ai/chat/ConversationSidebar';
 import ReceiptAnalysisBubble from '@/features/ai/chat/ReceiptAnalysisBubble';
@@ -15,14 +21,22 @@ import ImageIntentBubble from '@/features/ai/chat/ImageIntentBubble';
 import CheckupPdfBubble from '@/features/ai/chat/CheckupPdfBubble';
 import LesionAnalysisBubble from '@/features/ai/chat/LesionAnalysisBubble';
 import CheckupCreateCard from '@/features/ai/chat/CheckupCreateCard';
+import {
+  RECEIPT_CHECKUP_TOOL,
+  buildCheckupCard,
+} from '@/features/ai/chat/checkupCard';
 import { CHECKUP_TYPES } from '@/features/health/scheduleTypes';
+import ReceiptResultStep from '@/features/health/diary/ReceiptResultStep';
+import { useMyPets } from '@/features/health/queries';
+import { notifyAiWrite } from '@/utils/aiWriteChannel';
 import { IMAGE_KIND } from '@/features/ai/api';
 import { AI_ROLE } from '@/features/ai/shared/aiCodes';
 import {
   FALLBACK_MESSAGE,
-  getFallbackCount,
-  increaseFallbackCount,
-  resetFallbackCount,
+  NO_FALLBACK,
+  getFallback,
+  increaseFallback,
+  resetFallback,
 } from '@/features/ai/shared/fallbackCount';
 import { toRoute } from '@/features/ai/shared/screenPaths';
 import { AiHostContext } from '@/features/ai/chat/aiHost';
@@ -31,9 +45,11 @@ import {
   useConversation,
   useConversations,
   useJudgeImageIntent,
+  useSaveActionResult,
 } from '@/features/ai/queries';
 import { readLastPetSn } from '@/utils/lastPetSn';
 import { useActionCards } from '@/features/ai/chat/useActionCards';
+import { clearPendingCards } from '@/features/ai/chat/pendingCards';
 import useAnswerStream from '@/features/ai/chat/useAnswerStream';
 import useChatReceipt from '@/features/ai/chat/useChatReceipt';
 import useChatCheckupPdf from '@/features/ai/chat/useChatCheckupPdf';
@@ -89,15 +105,31 @@ const IMAGE_ERROR_CODES = [
   'INVALID_REQUEST',
 ];
 
-/** 본창 건강 일지 결과 확인 모달: 파라미터 이름은 건강기록(JAJ)과 협의 전 제안값 */
-const receiptResultPath = ({ recptSn, petSn }) =>
-  `${PATHS.HEALTH_DIARY}?${new URLSearchParams({ recptSn, petSn })}`;
-/** 본창 건강 일지 검진기록 탭 + 검진기록 등록 모달 빈 폼 */
-const manualCheckupPath = (recptSn) => {
-  const params = new URLSearchParams({ checkup: 'manual' });
-  if (recptSn) params.set('recptSn', String(recptSn));
-  return `${PATHS.HEALTH_DIARY}?${params}#hlt002-exam`;
-};
+/**
+ * 영수증 [확인 후 저장] 모달(카드를 못 만든 영수증) 저장 뒤 결과 줄의 도구
+ * - ai는 action-result의 tool·input으로 결과 글을 만든다(카드를 냈는지는 따지지 않음). input은 그 도구의 Java 칸 이름
+ */
+const RECEIPT_SAVE_TOOL = 'draft_receipt_save';
+const RESULT_DONE = 'DONE';
+
+/** 빈 칸 빼기: ai는 규칙 밖 값이면 400 */
+const compact = (values) =>
+  Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value != null && value !== ''),
+  );
+
+/** [확인 후 저장] 저장의 결과 줄: 반려동물 줄은 번호·검진 종류·가계부 금액만 */
+const receiptSaveLine = (recptSn, { hsptlNm, ckupYmd, pets }) => ({
+  tool: RECEIPT_SAVE_TOOL,
+  input: {
+    recptSn,
+    hsptlNm,
+    ckupYmd,
+    pets: pets.map((pet) =>
+      compact({ petSn: pet.petSn, ckupTypeCd: pet.ckupTypeCd, amt: pet.amt }),
+    ),
+  },
+});
 
 /** 판정이 영수증일 때 안내(저장 안 함): 이미지 첨부로만 분석 */
 const RECEIPT_GUIDE = '영수증 사진을 첨부해 주세요.';
@@ -182,6 +214,8 @@ export default function AiChatScreen({
     pickedPetSn !== undefined && !isPickedGone ? pickedPetSn : defaultPetSn;
   /** 선택된 대화 번호 */
   const [selectedRoomSn, setSelectedRoomSn] = useState(null);
+  /** 사이드바 등에서 방을 고른 횟수: 같은 방을 다시 골라도 보관한 카드를 다시 되살린다 */
+  const [roomOpenCount, setRoomOpenCount] = useState(0);
   /** 첫 메시지 */
   const [firstMessage, setFirstMessage] = useState(initialMessage);
   /** 본창 검색창에서 넘긴 사진 받기 함수 */
@@ -193,16 +227,105 @@ export default function AiChatScreen({
   /** 카드 묶음이 다 끝나면 에이전트 이어 가기(done.pending), 함수는 아래에서 정의 */
   const actions = useActionCards({
     onAgentReady: (params) => handleAgentReady(params),
+    mbrSn: member?.mbrSn,
   });
+  /** 영수증 저장 카드를 받은 방: onSaved 바로 뒤 onCard라 화면 상태(selectedRoomSn)보다 먼저 안다 */
+  const receiptRoomRef = useRef(null);
   const answer = useAnswerStream();
   /** 영수증 파일 고르기 창 */
   const fileInputRef = useRef(null);
+  /** 대화로 검진기록을 등록한 영수증 번호(AI 카드·[직접 입력] 카드 모두): 실패 말풍선의 [직접 입력]을 거둔다 */
+  const registeredRecptSns = actions.actionCards
+    .filter(
+      (item) =>
+        item.status === 'done' && item.card.tool === RECEIPT_CHECKUP_TOOL,
+    )
+    .map((item) => Number(item.input.recptSn));
   const receipt = useChatReceipt({
+    registeredRecptSns,
     onSaved: ({ aiCnvrsRoomSn }) => {
+      receiptRoomRef.current = aiCnvrsRoomSn;
       setFirstMessage(null);
       setSelectedRoomSn(aiCnvrsRoomSn);
     },
+    /** 인식 성공: receipt-card의 영수증 저장 확인 카드를 요약 아래에(추가-3) */
+    onCard: ({ action, afterMsgSn, anchorSn }) =>
+      actions.add([
+        {
+          key: nextCardKey++,
+          aiCnvrsRoomSn: receiptRoomRef.current,
+          card: action,
+          afterSn: afterMsgSn,
+          anchorSn,
+        },
+      ]),
   });
+  /**
+   * 영수증 인식 실패 [직접 입력]: 실패 말풍선 아래 검진기록 등록 확인 카드(추가-2)
+   * - 영수증 번호가 있으면(추출 0건) 그 영수증에 연결, 없으면(시간 초과·오류) 직접 등록
+   * - anchorSn은 말풍선이 대신 보이는 요약 메시지: 말풍선이 떠 있는 동안은 말풍선 뒤, 대화가 다시 그려지면 그 요약 뒤(요약 저장 실패면 없는 번호)
+   */
+  const handleManualCheckup = () => {
+    const target = receipt.receipt;
+    actions.add([
+      {
+        key: nextCardKey++,
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn ?? selectedRoomSn,
+        card: buildCheckupCard({
+          recptSn: target.result?.recptSn,
+          pet: target.pet,
+          checkupTypes: CHECKUP_TYPES,
+        }),
+        afterSn: target.afterMsgSn,
+        anchorSn: target.savedUntilSn ?? -1,
+      },
+    ]);
+    receipt.markManual();
+  };
+  /**
+   * 대화창 안 영수증 인식 결과 확인 모달: null이면 닫힘
+   * - { type: 'result', result: { recptSn, petSn, ocr } } 저장 카드를 못 만든 영수증의 미리보기 [확인 후 저장]
+   * - 두 도메인(ai·health) 조립은 이 화면이 한다(건강 일지 HealthDiaryPage와 같은 모달)
+   */
+  const [receiptModal, setReceiptModal] = useState(null);
+  /** 건강 일지 모달이 쓰는 반려동물 목록(건강 일지와 같은 조회) */
+  const { data: healthPets } = useMyPets();
+  /** 모달 저장 뒤 결과 줄: { aiCnvrsRoomSn, tool, input, isFailed }, 저장되면 null */
+  const [receiptLine, setReceiptLine] = useState(null);
+  const saveReceiptLine = useSaveActionResult();
+  /** 결과 줄 저장: 성공하면 영수증 말풍선을 거두고 저장된 대화(사진 턴·요약·결과 줄)를 그대로 보인다 */
+  const saveLine = (line) => {
+    setReceiptLine({ ...line, isFailed: false });
+    saveReceiptLine.mutate(
+      {
+        aiCnvrsRoomSn: line.aiCnvrsRoomSn,
+        tool: line.tool,
+        status: RESULT_DONE,
+        input: line.input,
+      },
+      {
+        onSuccess: () => {
+          setReceiptLine(null);
+          receipt.reset();
+        },
+        onError: () => setReceiptLine({ ...line, isFailed: true }),
+      },
+    );
+  };
+  /** 모달 저장 성공: 모달을 닫고 본창을 새로고침, 대화에 결과 줄을 남긴다 */
+  const handleReceiptModalSaved = (line) => {
+    setReceiptModal(null);
+    notifyAiWrite({
+      domain: 'expense',
+      petSn: line.input.pets?.[0]?.petSn ?? null,
+    });
+    const aiCnvrsRoomSn = receipt.receipt?.aiCnvrsRoomSn ?? selectedRoomSn;
+    if (!aiCnvrsRoomSn) {
+      receipt.reset();
+      return;
+    }
+    saveLine({ ...line, aiCnvrsRoomSn });
+  };
   /** 검사결과지 PDF 분석: 저장되면 요약 메시지 뒤에 확인 카드(있으면) */
   const checkupPdf = useChatCheckupPdf({
     onSaved: (saved) => {
@@ -214,6 +337,8 @@ export default function AiChatScreen({
           pet: saved.pet,
           request: saved.request,
           afterMsgSn: saved.afterMsgSn,
+          /** 검진기록을 먼저 등록할지 묻는 요약 메시지: 등록 카드·결과 줄을 그 뒤에 */
+          anchorSn: saved.messages.at(-1)?.aiCnvrsMsgSn ?? -1,
         });
         return;
       }
@@ -229,6 +354,7 @@ export default function AiChatScreen({
       actions.add([
         {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           card: action,
           afterSn: afterMsgSn,
           anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -239,12 +365,33 @@ export default function AiChatScreen({
   });
   /** 검진기록 없음 뒤 대화 안 검진기록 만들기: { aiCnvrsRoomSn, pet, request, afterMsgSn }, 버튼은 요약 메시지 바로 아래 */
   const [checkupDraft, setCheckupDraft] = useState(null);
+  /**
+   * 검사결과지 [검진기록 등록하기]: 버튼 아래 검진기록 등록 확인 카드(추가-4)
+   * - anchorSn은 검진기록 없음 요약 메시지: 말풍선이 떠 있는 동안은 버튼 뒤, 대화가 다시 그려지면 그 요약 뒤(결과 줄이 뒤에 받은 검사 수치 카드보다 앞)
+   */
+  const handleOpenCheckupCard = () => {
+    const key = nextCardKey++;
+    actions.add([
+      {
+        key,
+        aiCnvrsRoomSn: checkupDraft.aiCnvrsRoomSn,
+        card: buildCheckupCard({
+          pet: checkupDraft.pet,
+          checkupTypes: CHECKUP_TYPES,
+        }),
+        afterSn: checkupDraft.afterMsgSn,
+        anchorSn: checkupDraft.anchorSn,
+      },
+    ]);
+    setCheckupDraft({ ...checkupDraft, cardKey: key });
+  };
   /** checkup-card가 준 확인 카드를 요약 메시지 뒤에 */
-  const addCheckupCard = ({ messages, action, afterMsgSn }) => {
+  const addCheckupCard = ({ aiCnvrsRoomSn, messages, action, afterMsgSn }) => {
     if (!action) return;
     actions.add([
       {
         key: nextCardKey++,
+        aiCnvrsRoomSn,
         card: action,
         afterSn: afterMsgSn,
         anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -286,22 +433,36 @@ export default function AiChatScreen({
   };
   /**
    * 첨부 사진 흐름(진료 영수증은 receipt가 이어 받음)
-   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, beforeSn }
-   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호
+   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, replySn, beforeSn }
+   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호, replySn: 판단 안내 AI 메시지 번호
    */
   const [image, setImage] = useState(null);
   /** 이번에 보낸 사진 미리보기: 저장된 사진 메시지 번호 → 주소 */
   const [photoPreviews, setPhotoPreviews] = useState({});
   /** 만든 미리보기 주소: 저장 메시지가 계속 쓰므로 화면을 떠날 때 한꺼번에 해제 */
   const previewUrlsRef = useRef([]);
-  /** 이동 안내 상태 */
+  /**
+   * 이동 안내 상태 { path, label, isModal, id, status, msgSn }
+   * - msgSn: 서버가 이 턴에 저장한 이동 안내 메시지. 이동 안내 말풍선이 떠 있는 동안은 목록에서 숨긴다(같은 안내가 두 번 보이지 않게)
+   */
   const [route, setRoute] = useState(null);
   /** 저장하지 않는 안내: 변환표에 없는 화면(fallback)·영수증 판정(receipt) */
   const [notice, setNotice] = useState(null);
   /** 보내기 전 마지막 서버 메시지 번호: 이보다 큰 내 메시지가 오면 임시 말풍선을 제거 */
   const [pendingAfterSn, setPendingAfterSn] = useState(0);
-  /** 선택된 대화의 연속 실패 횟수 */
-  const [fallbackCount, setFallbackCount] = useState(0);
+  /** 선택된 대화의 연속 실패 횟수·마지막 실패 메시지 번호 */
+  const [fallback, setFallback] = useState(NO_FALLBACK);
+  /** 사진 판단 안내 글(replySn)이 목록에 나와 다 펼쳐진 뒤에 칩·버튼을 보인다(사람 요청 2026-11-30) */
+  const imageReplySn = image?.replySn ?? null;
+  const isImageReplyRevealing = useIsRevealing(
+    imageReplySn == null ? null : messageTypingKey(imageReplySn),
+  );
+  const isImageReplyWaiting =
+    imageReplySn != null &&
+    (isImageReplyRevealing ||
+      !(conversation?.messages ?? []).some(
+        (message) => message.aiCnvrsMsgSn === imageReplySn,
+      ));
   const isAnswering =
     answer.status === 'waiting' ||
     answer.status === 'streaming' ||
@@ -368,7 +529,7 @@ export default function AiChatScreen({
     setNotice(null);
     resetCards();
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   /**
@@ -384,7 +545,7 @@ export default function AiChatScreen({
     }
     /** 확인 카드 묶음: ACTION 판정, 또는 검색 답변 끝(요약 글 메시지 뒤 자리) */
     if (result.actions.length > 0) {
-      setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+      setFallback(resetFallback(aiCnvrsRoomSn));
       /** 보낸 카드와 같은 도구면 붙인 파일(분석한 사진)을 이어 붙임: 같은 도구 카드끼리 순서대로 */
       const sentCards = actions.actionCards.filter((item) =>
         sentKeys.includes(item.key),
@@ -399,6 +560,7 @@ export default function AiChatScreen({
         )[sameTool];
         return {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           group,
           agentToken: result.pending?.agentToken ?? null,
           card,
@@ -420,14 +582,19 @@ export default function AiChatScreen({
     if (intent?.kind === 'ROUTE') {
       const nextRoute = toRoute(intent);
       if (nextRoute) {
-        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting' });
-        setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+        const msgSn = result.message?.aiCnvrsMsgSn ?? null;
+        /** 숨겼다가 나중에(다음 메시지·방 다시 열기) 보일 때 글자를 다시 펼치지 않게 */
+        if (msgSn != null) markRevealed(messageTypingKey(msgSn));
+        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting', msgSn });
+        setFallback(resetFallback(aiCnvrsRoomSn));
       } else {
         setNotice('fallback');
       }
     }
     if (intent?.kind === 'FALLBACK') {
-      setFallbackCount(increaseFallbackCount(aiCnvrsRoomSn));
+      setFallback(
+        increaseFallback(aiCnvrsRoomSn, result.message?.aiCnvrsMsgSn),
+      );
     }
     if (intent?.kind === 'RECEIPT') setNotice('receipt');
   };
@@ -655,7 +822,12 @@ export default function AiChatScreen({
           }
           setFirstMessage(null);
           setSelectedRoomSn(aiCnvrsRoomSn);
-          updateImage(target.id, { aiCnvrsRoomSn });
+          /** 사진 종류를 알아들음: 매칭 성공으로 보고 연속 실패 횟수 초기화(사람 결정 2026-11-30) */
+          setFallback(resetFallback(aiCnvrsRoomSn));
+          const replySn =
+            messages.findLast((message) => message.roleCd !== AI_ROLE.USER)
+              ?.aiCnvrsMsgSn ?? null;
+          updateImage(target.id, { aiCnvrsRoomSn, replySn });
           goImageKind({ ...target, aiCnvrsRoomSn }, kind);
         },
         onError: (error) => {
@@ -703,7 +875,7 @@ export default function AiChatScreen({
   useEffect(() => {
     if (answer.status !== 'done') return;
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- 답변 완료 시점에 맞춘 초기화 */
-    setFallbackCount(resetFallbackCount(answer.aiCnvrsRoomSn));
+    setFallback(resetFallback(answer.aiCnvrsRoomSn));
   }, [answer.status, answer.aiCnvrsRoomSn]);
 
   /** 유예 종료 후 본창 이동 */
@@ -733,17 +905,37 @@ export default function AiChatScreen({
 
   /** 사이드바에서 지운 방이 지금 연 방일 때만 화면을 비움 */
   const handleRoomDeleted = (aiCnvrsRoomSn) => {
+    clearPendingCards(member?.mbrSn, aiCnvrsRoomSn);
     if (aiCnvrsRoomSn === selectedRoomSn) handleOpenRoomDeleted();
   };
 
+  /**
+   * 방을 열면(새로고침 뒤 다시 고름·방 이동) 그 방 메시지를 받은 뒤 한 번 보관한 처리 전 카드를 되살린다
+   * - 방 상세는 방 번호별 캐시라 받은 상세는 지금 방의 것
+   */
+  const restoredRoomRef = useRef(null);
+  useEffect(() => {
+    if (selectedRoomSn === null) {
+      restoredRoomRef.current = null;
+      return;
+    }
+    /** 같은 방을 다시 골라도(카드를 비웠으니) 다시 되살린다 */
+    const openKey = `${selectedRoomSn}:${roomOpenCount}`;
+    if (!conversation || restoredRoomRef.current === openKey) return;
+    restoredRoomRef.current = openKey;
+    actions.restore(selectedRoomSn, conversation.messages, () => nextCardKey++);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- 방 상세를 처음 받은 시점에 한 번만 */
+  }, [selectedRoomSn, conversation, roomOpenCount]);
+
   const handleSelectRoom = (aiCnvrsRoomSn) => {
+    setRoomOpenCount((count) => count + 1);
     answer.reset();
     setRoute(null);
     setNotice(null);
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(aiCnvrsRoomSn);
-    setFallbackCount(getFallbackCount(aiCnvrsRoomSn));
+    setFallback(getFallback(aiCnvrsRoomSn));
     setIsDrawerOpen(false);
   };
 
@@ -755,7 +947,7 @@ export default function AiChatScreen({
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   const handleNewChat = () => {
@@ -919,6 +1111,7 @@ export default function AiChatScreen({
                   ...(conversation?.messages ?? []).filter(
                     (message) =>
                       !answer.hiddenMsgSns.includes(message.aiCnvrsMsgSn) &&
+                      message.aiCnvrsMsgSn !== route?.msgSn &&
                       !isReceiptSaved(receipt.receipt, message) &&
                       !isCheckupPdfShown(checkupPdf.pdf, message),
                   ),
@@ -932,7 +1125,8 @@ export default function AiChatScreen({
                       ]
                     : []),
                 ]}
-                fallbackCount={fallbackCount}
+                fallbackCount={fallback.count}
+                fallbackMsgSn={fallback.msgSn}
                 actionCards={actions.actionCards}
                 latestGroupKey={latestGroupKey}
                 onRegenerate={(message) =>
@@ -953,6 +1147,7 @@ export default function AiChatScreen({
                     text={answer.text}
                     shortcuts={answer.shortcuts}
                     step={answer.step}
+                    revealKey={LIVE_ANSWER_KEY}
                     onRetry={() => handleAnswerAgain()}
                     avatarPet={avatarPet}
                     onRegenerate={() =>
@@ -975,7 +1170,7 @@ export default function AiChatScreen({
                     avatarPet={avatarPet}
                   />
                 )}
-                {image && (
+                {image && !isImageReplyWaiting && (
                   <ImageIntentBubble
                     image={image}
                     pets={pets ?? []}
@@ -997,17 +1192,35 @@ export default function AiChatScreen({
                     onChoosePet={receipt.choosePet}
                     onCancel={receipt.cancel}
                     onConfirm={() =>
-                      onOpenMain(receiptResultPath(receipt.receipt.result))
+                      setReceiptModal({
+                        type: 'result',
+                        result: {
+                          recptSn: receipt.receipt.result.recptSn,
+                          petSn: receipt.receipt.pet.petSn,
+                          ocr: receipt.receipt.result.ocr,
+                        },
+                      })
                     }
                     onDismiss={receipt.dismiss}
                     avatarPet={avatarPet}
                     onRetry={handleRetryReceipt}
-                    onManualInput={() =>
-                      onOpenMain(
-                        manualCheckupPath(receipt.receipt.result?.recptSn),
-                      )
-                    }
+                    onManualInput={handleManualCheckup}
                   />
+                )}
+                {receiptLine?.isFailed && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center gap-2 pl-[52px] text-sm text-danger"
+                  >
+                    <p>저장은 됐지만 대화에 결과를 남기지 못했어요.</p>
+                    <button
+                      type="button"
+                      className="h-8 rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-surface-2"
+                      onClick={() => saveLine(receiptLine)}
+                    >
+                      다시 시도
+                    </button>
+                  </div>
                 )}
                 {checkupPdf.pdf && (
                   <CheckupPdfBubble
@@ -1033,10 +1246,17 @@ export default function AiChatScreen({
                   <CheckupCreateCard
                     key={checkupDraft.afterMsgSn}
                     draft={checkupDraft}
-                    checkupTypes={CHECKUP_TYPES}
+                    cardItem={
+                      actions.actionCards.find(
+                        (item) => item.key === checkupDraft.cardKey,
+                      ) ?? null
+                    }
+                    onOpenCard={handleOpenCheckupCard}
                     onDone={(saved) => {
                       addCheckupCard({
                         ...saved,
+                        aiCnvrsRoomSn:
+                          saved?.aiCnvrsRoomSn ?? checkupDraft.aiCnvrsRoomSn,
                         afterMsgSn: checkupDraft.afterMsgSn,
                       });
                       setCheckupDraft(null);
@@ -1096,6 +1316,22 @@ export default function AiChatScreen({
           />
         </main>
       </div>
+      {receiptModal?.type === 'result' && healthPets && (
+        <ReceiptResultStep
+          result={receiptModal.result}
+          pets={healthPets}
+          onRetake={() => {
+            setReceiptModal(null);
+            handleRetryReceipt();
+          }}
+          onSaved={(_, request) =>
+            handleReceiptModalSaved(
+              receiptSaveLine(receiptModal.result.recptSn, request),
+            )
+          }
+          onClose={() => setReceiptModal(null)}
+        />
+      )}
     </AiHostContext.Provider>
   );
 }

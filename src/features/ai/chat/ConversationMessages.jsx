@@ -1,7 +1,11 @@
 import { Image as ImageIcon } from 'lucide-react';
 import ActionCard from './ActionCard';
 import AnswerBubble from './AnswerBubble';
-import { messageTypingKey } from './useTypewriter';
+import {
+  LIVE_ANSWER_KEY,
+  messageTypingKey,
+  useIsRevealing,
+} from './useTypewriter';
 import FallbackBubble from './FallbackBubble';
 import { CALENDAR_TOOLS } from './actionForm';
 import { AI_ROLE } from '../shared/aiCodes';
@@ -126,6 +130,11 @@ const placeCards = (messages, cards) => {
   return { replaced, after, atEnd, afterChildren, deferred };
 };
 
+/** 앞 글(revealKey)을 다 펼친 뒤에 그린다: 확인 카드가 답변 글보다 먼저 보이지 않게(사람 요청 2026-11-30) */
+function RevealGate({ revealKey, children }) {
+  return useIsRevealing(revealKey) ? null : children;
+}
+
 /**
  * 글자 펼치기 대상: 방금(30초 안) 저장된 마지막 AI 메시지. 지난 방을 다시 열면 바로 전체
  * - 말풍선이 처음 그려질 때 한 번만 정한다(useTypewriter가 첫 값만 씀)
@@ -146,6 +155,7 @@ const isRecent = (regDt) => {
 export default function ConversationMessages({
   messages,
   fallbackCount,
+  fallbackMsgSn,
   actionCards = [],
   latestGroupKey,
   photoPreviews = {},
@@ -166,31 +176,37 @@ export default function ConversationMessages({
   );
 
   /** 케어 캘린더 바로가기: 등록 도구 결과가 방금 저장된 마지막 메시지일 때만(FN-AIM-012-15) */
-  const renderCard = (item) => (
-    <li key={`card-${item.key}`} className="empty:hidden">
-      <ActionCard
-        item={item}
-        isActive={item.group === latestGroupKey}
-        hasCalendarLink={
-          CALENDAR_TOOLS.includes(item.card.tool) &&
-          item.resultMsgSn != null &&
-          item.resultMsgSn === lastSn
-        }
-        isChoiceDisabled={isChoiceDisabled}
-        onChoosePet={onChoosePet}
-        onConfirm={() => onConfirmAction(item.key)}
-        onCancel={() => onCancelAction(item.key)}
-        onChangeInput={(patch) => onChangeAction(item.key, patch)}
-        onRetrySave={() => onRetryAction(item.key)}
-        avatarPet={avatarPet}
-      />
-    </li>
+  /** anchorKey: 영수증 요약 말풍선처럼 요약 메시지 키로 알리는 글도 같이 기다린다 */
+  const renderCard = (item, revealKey = null, anchorKey = null) => (
+    <RevealGate key={`card-${item.key}`} revealKey={anchorKey}>
+      <RevealGate revealKey={revealKey}>
+        <li className="empty:hidden">
+          <ActionCard
+            item={item}
+            isActive={item.group === latestGroupKey}
+            hasCalendarLink={
+              CALENDAR_TOOLS.includes(item.card.tool) &&
+              item.resultMsgSn != null &&
+              item.resultMsgSn === lastSn
+            }
+            isChoiceDisabled={isChoiceDisabled}
+            onChoosePet={onChoosePet}
+            onConfirm={() => onConfirmAction(item.key)}
+            onCancel={() => onCancelAction(item.key)}
+            onChangeInput={(patch) => onChangeAction(item.key, patch)}
+            onRetrySave={() => onRetryAction(item.key)}
+            avatarPet={avatarPet}
+          />
+        </li>
+      </RevealGate>
+    </RevealGate>
   );
 
   const renderMessage = (message) => {
     if (
       message.roleCd !== AI_ROLE.USER &&
-      message.cnvrsCn === FALLBACK_MESSAGE
+      (message.aiCnvrsMsgSn === fallbackMsgSn ||
+        message.cnvrsCn === FALLBACK_MESSAGE)
     ) {
       return (
         <li key={message.aiCnvrsMsgSn}>
@@ -199,6 +215,11 @@ export default function ConversationMessages({
             hasActions={message.aiCnvrsMsgSn === lastSn}
             hasFaqGuide={fallbackCount >= FAQ_FAIL_COUNT}
             avatarPet={avatarPet}
+            isTyping={
+              message.aiCnvrsMsgSn === lastSn && isRecent(message.regDt)
+            }
+            memoKey={messageTypingKey(message.aiCnvrsMsgSn)}
+            revealKey={messageTypingKey(message.aiCnvrsMsgSn)}
           />
         </li>
       );
@@ -214,6 +235,7 @@ export default function ConversationMessages({
               message.aiCnvrsMsgSn === lastSn && isRecent(message.regDt)
             }
             memoKey={messageTypingKey(message.aiCnvrsMsgSn)}
+            revealKey={messageTypingKey(message.aiCnvrsMsgSn)}
             onRegenerate={
               isIncomplete && message.aiCnvrsMsgSn === lastSn
                 ? () => onRegenerate(message)
@@ -250,12 +272,20 @@ export default function ConversationMessages({
         const resultCard = replaced.get(message.aiCnvrsMsgSn);
         return [
           resultCard ? renderCard(resultCard) : renderMessage(message),
-          ...(after.get(message.aiCnvrsMsgSn) ?? []).map(renderCard),
+          ...(after.get(message.aiCnvrsMsgSn) ?? []).map((card) =>
+            renderCard(card, messageTypingKey(message.aiCnvrsMsgSn)),
+          ),
         ];
       })}
-      {atEnd.map(renderCard)}
+      {atEnd.map((card) => renderCard(card))}
       {children && <li>{children}</li>}
-      {afterChildren.map(renderCard)}
+      {afterChildren.map((card) =>
+        renderCard(
+          card,
+          LIVE_ANSWER_KEY,
+          card.anchorSn == null ? null : messageTypingKey(card.anchorSn),
+        ),
+      )}
     </ul>
   );
 }
