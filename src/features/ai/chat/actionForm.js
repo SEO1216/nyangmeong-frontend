@@ -257,13 +257,46 @@ export const resultInput = (card, rawInput) => {
   );
 };
 
-/** 결과 저장·다음 메시지에 보낼 input: resultInput에서 파일 칸을 뺀다(JSON으로 보내므로) */
+/** 숫자 칸 종류: 카드 입력칸은 글자로 받으므로 JSON으로 보낼 때 숫자로 바꾼다 */
+const NUMBER_TYPES = ['int', 'long', 'decimal'];
+
+/**
+ * 숫자 칸의 글자 값("4.6")을 숫자로: 숫자로 읽히지 않는 글자는 그대로 둔다
+ * - 목록 칸(지출 lines)은 줄 안 숫자 칸(expndAmt)도 바꾼다(추가-4)
+ */
+const toNumberValue = (param, value) => {
+  if (param?.type === 'array' && param.items && Array.isArray(value)) {
+    return value.map((row) =>
+      row && typeof row === 'object'
+        ? Object.fromEntries(
+            Object.entries(row).map(([sub, subValue]) => [
+              sub,
+              toNumberValue(param.items[sub], subValue),
+            ]),
+          )
+        : row,
+    );
+  }
+  if (!NUMBER_TYPES.includes(param?.type) || typeof value !== 'string') {
+    return value;
+  }
+  const number = Number(value.trim());
+  return value.trim() !== '' && Number.isFinite(number) ? number : value;
+};
+
+/**
+ * 결과 저장·다음 메시지에 보낼 input: resultInput에서 파일 칸을 뺀다(JSON으로 보내므로)
+ * - 카드에서 넣은 숫자 칸은 숫자로 보낸다(글자로 가면 AI 서버 action-result가 400)
+ */
 export const jsonInput = (card, rawInput) => {
   const files = fileFields(card);
   return Object.fromEntries(
-    Object.entries(resultInput(card, rawInput)).filter(
-      ([field]) => !files.includes(field),
-    ),
+    Object.entries(resultInput(card, rawInput))
+      .filter(([field]) => !files.includes(field))
+      .map(([field, value]) => [
+        field,
+        toNumberValue(card.params[field], value),
+      ]),
   );
 };
 

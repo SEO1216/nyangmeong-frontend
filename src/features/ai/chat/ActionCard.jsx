@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Info,
 } from 'lucide-react';
+import AnalyzingStatus from '@/components/AnalyzingStatus';
 import {
   BTN_DANGER,
   BTN_PRIMARY,
@@ -33,6 +34,19 @@ const calendarPath = (petSn, isCareItem) => {
   const hash = isCareItem ? '#hlt003-care' : '';
   return `${PATHS.HEALTH_CALENDAR}${query}${hash}`;
 };
+
+/**
+ * 바로 실행 중 줄(추가-1, 사람 요청 2026-12-01): 카드 없이 실행하는 동안 결과 줄 자리에 "{도구 이름} 처리 중이에요…"
+ * - 대화창의 다른 로딩과 같은 쉬머(AnalyzingStatus, 추가-3), 끝의 "…"는 AnalyzingStatus가 붙인다
+ * - 실행·결과 저장이 끝나면 결과 줄로 바뀐다
+ */
+export function BusyLine({ label }) {
+  return (
+    <p role="status" className="text-base leading-6">
+      <AnalyzingStatus>{label ?? '요청'} 처리 중이에요</AnalyzingStatus>
+    </p>
+  );
+}
 
 /**
  * 결과 줄: 저장한 요약 메시지와 같은 글, 등록 직후에는 그 아래 오른쪽에 케어 캘린더 바로가기
@@ -161,7 +175,7 @@ export function CardButtons({
  * - [확인]은 빈 필수 칸·처리 중·답변 중이면 비활성, 가장 최근 카드가 아니면 버튼 없음
  * - 처리한 카드: 결과 요약 메시지 자리에 결과 줄(케어 캘린더 바로가기 포함)
  * - 지난 카드·버린 카드는 그리지 않는다
- * - 받자마자 실행하는 카드(isAuto)는 실행·결과 저장 중에 그리지 않는다(결과 줄만, 사람 결정 2026-11-27)
+ * - 받자마자 실행하는 카드(isAuto)는 실행·결과 저장 중에 카드 대신 "처리 중이에요" 줄(추가-1), 끝나면 결과 줄만(사람 결정 2026-11-27)
  * - 삭제 카드(DELETE): 칸 대신 대상 글(targetText) 한 줄(비면 회색 "무엇을 지울지 말로 알려 주세요"), [확인] 대신 빨간 [삭제]
  * - delete_로 시작하는 POST 도구(조건 전체 삭제): 칸은 그대로, 버튼만 빨간 [삭제]
  * - 카드에 동사(verb)가 오면 버튼 글을 그 동사로, 빨강은 삭제·해제·거절만(actionButton, 2026-12-01)
@@ -196,6 +210,17 @@ export default function ActionCard({
             isCareItem={isCareItem}
             memoKey={`action-result-${item.key}`}
           />
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'pending' && item.isAuto && isBusy) {
+    return (
+      <div className="flex min-w-0 items-start gap-3">
+        <AiAvatar pet={avatarPet} />
+        <div className="max-w-[592px] rounded-[4px_18px_18px_18px] border border-line bg-white px-4 py-3 tracking-[-0.03em]">
+          <BusyLine label={card.label} />
         </div>
       </div>
     );

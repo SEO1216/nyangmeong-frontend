@@ -1,5 +1,10 @@
 import { ClipboardCheck } from 'lucide-react';
-import { CardButtons, CardStatusLines, ResultLine } from './ActionCard';
+import {
+  BusyLine,
+  CardButtons,
+  CardStatusLines,
+  ResultLine,
+} from './ActionCard';
 import {
   CARE_ITEM_TOOL,
   actionButton,
@@ -20,7 +25,7 @@ const blockTitle = (item, index) =>
  * - 제목은 한 번(도구 이름 · N건), 블록마다 반려동물 이름과 칸(빈 칸·칸 오류·이름 칩은 그 블록 안), 블록 사이 구분선
  * - 버튼은 한 벌(사람 결정 2026-12-01): [확인]은 모든 블록에 빈 필수 칸이 없을 때만, 누르면 순서대로 모두 실행, [취소]는 모두 취소
  * - 먼저 끝난 카드는 그 블록 자리에 결과 줄, 모두 끝나면 결과 줄을 한 말풍선에 쌓는다(케어 캘린더 바로가기는 마지막 줄 아래 한 번)
- * - 받자마자 실행하는 카드(isAuto)는 블록을 그리지 않고 결과 줄만(ActionCard와 같은 규칙)
+ * - 받자마자 실행하는 카드(isAuto)는 블록을 그리지 않고 결과 줄만, 실행 중에는 "처리 중이에요" 줄(ActionCard와 같은 규칙)
  */
 export default function ActionCardGroup({
   items,
@@ -46,9 +51,17 @@ export default function ActionCardGroup({
     (isActive || Boolean(item.unsaved) || item.isBusy);
   const shownBlocks = items.filter(isBlockShown);
   const results = items.filter((item) => item.resultText);
+  /** 바로 실행 중이거나 차례를 기다리는 카드: 결과 줄 아래 "처리 중이에요" 한 줄(추가-1) */
+  const isAutoRunning = items.some(
+    (item) =>
+      item.isAuto &&
+      item.status === 'pending' &&
+      !item.resultText &&
+      !item.unsaved,
+  );
 
   if (shownBlocks.length === 0) {
-    if (results.length === 0) return null;
+    if (results.length === 0 && !isAutoRunning) return null;
     const firstPetSn = items[0].input.petSn ?? items[0].card.input.petSn;
     const isAllDone = results.length === items.length;
     return (
@@ -68,6 +81,7 @@ export default function ActionCardGroup({
               memoKey={`action-result-${item.key}`}
             />
           ))}
+          {isAutoRunning && <BusyLine label={label} />}
         </div>
       </div>
     );

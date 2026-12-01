@@ -228,7 +228,8 @@ function InspectionTable({ card, values }) {
 }
 
 /** 목록 칸 줄 안에서 카드로 고르는 칸 종류: 코드만(영수증 저장 카드의 반려동물별 검진 종류) */
-const EDITABLE_ITEM_TYPES = ['code'];
+/** 줄 안에서 카드로 채우는 칸: 코드(추가-3)·숫자(지출 줄 금액 expndAmt, 추가-4 사람 요청 2026-12-01) */
+const EDITABLE_ITEM_TYPES = ['code', 'int', 'long', 'decimal'];
 
 /**
  * 목록 칸(지출 줄 등): 한 줄 = 반려동물 하나, 이름 굵게 + 아래 "칸 이름 값" 작은 줄들(차이 C1). 번호 칸·서버가 만드는 칸·빈 칸은 뺀다
@@ -1053,8 +1054,9 @@ export default function ActionCardFields({
   /** 품종은 종류 줄 바로 아래, 종류 줄이 없으면 맨 아래 */
   const hasKindRow = rows.some(({ field }) => field === 'petSeCd');
 
+  /** 칸 줄 사이 16px: 빈 칸 안내·칸 오류가 어느 칸 것인지 보이게(추가-2, 사람 요청 2026-12-01) */
   return (
-    <dl className="flex flex-col gap-2">
+    <dl className="flex flex-col gap-4">
       {isPetRowShown && (
         <Row
           label="반려동물"
