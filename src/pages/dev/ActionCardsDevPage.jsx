@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import ActionCard from '@/features/ai/chat/ActionCard';
 import { fileFields, hasValues } from '@/features/ai/chat/actionForm';
+import { hasActionFieldName } from '@/features/ai/shared/actionFields';
 import { useChatPets } from '@/features/ai/queries';
 import SkeletonCard from '@/components/SkeletonCard';
 import { getTodayYmd } from '@/utils/formatDate';
@@ -46,6 +47,9 @@ const sampleValue = (field, param, pet) => {
     case 'long':
     case 'decimal':
       return SAMPLE_NUMBER;
+    case 'string':
+      /** Y/N 글 칸(…Yn)은 Y */
+      return /Yn$/.test(field) ? 'Y' : SAMPLE_TEXT;
     case 'array':
       return param.items ? [sampleRow(param.items, pet)] : [SAMPLE_NUMBER];
     case 'file':
@@ -120,6 +124,29 @@ const sampleItem = (entry, pets, isEmpty) => {
   };
 };
 
+/** 카드에 보일 수 있는 칸인지: 경로 칸·번호 칸(…Sn)·서버가 만드는 칸은 이름을 보이지 않는다(숨기는 칸도 비어 오면 보여 센다) */
+const isShownField = (field, param) =>
+  param.in !== 'path' &&
+  !/Sn$/.test(field) &&
+  !param.generated &&
+  !['schdlSrcCd', 'rprsIconId'].includes(field);
+
+/** 이름표 없는 칸: 카드에 영어 칸 이름이 그대로 보이는 칸(목록 칸 줄 안 칸 포함, 차이 A) */
+const unnamedFields = (entries) =>
+  entries.flatMap((entry) =>
+    Object.entries(entry.params).flatMap(([field, param]) => [
+      ...(isShownField(field, param) && !hasActionFieldName(field)
+        ? [{ tool: entry.tool, field }]
+        : []),
+      ...Object.entries(param.items ?? {})
+        .filter(
+          ([sub, itemParam]) =>
+            isShownField(sub, itemParam) && !hasActionFieldName(sub),
+        )
+        .map(([sub]) => ({ tool: entry.tool, field: `${field}[].${sub}` })),
+    ]),
+  );
+
 /** 카드 한 장: 칸 입력·반려동물 칩은 이 화면 안에서만 바뀐다 */
 function SampleCard({ entry, pets, isEmpty }) {
   const [item, setItem] = useState(() => sampleItem(entry, pets, isEmpty));
@@ -148,6 +175,7 @@ function SampleCard({ entry, pets, isEmpty }) {
 export default function ActionCardsDevPage() {
   const { data: pets, isPending } = useChatPets();
   const domains = [...new Set(catalog.map((entry) => entry.domain))];
+  const unnamed = unnamedFields(catalog);
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-8 px-5 py-8 tracking-[-0.03em]">
@@ -158,6 +186,14 @@ export default function ActionCardsDevPage() {
         <p className="text-sm leading-[22px] text-subtle">
           CARD 도구 {catalog.length}개 · 도구마다 빈 칸·값 참 두 장 · 버튼은
           서버에 보내지 않아요
+        </p>
+        <p
+          data-testid="unnamed-fields"
+          className={`text-sm leading-[22px] ${unnamed.length > 0 ? 'text-danger' : 'text-subtle'}`}
+        >
+          이름표 없는 칸 {unnamed.length}개
+          {unnamed.length > 0 &&
+            ` · ${unnamed.map(({ tool, field }) => `${tool} ${field}`).join(', ')}`}
         </p>
       </header>
       {isPending ? (

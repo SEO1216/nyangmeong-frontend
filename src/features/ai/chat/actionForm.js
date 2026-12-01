@@ -11,6 +11,12 @@ import { addDays, addMonths, getTodayYmd } from '@/utils/formatDate';
  */
 const OMITTED_FIELDS = ['schdlSrcCd', 'rprsIconId'];
 
+/**
+ * 값은 보내지만 카드 줄로 보이지 않는 칸(차이 A, 사람 결정 2026-12-01)
+ * - 지출 입력 방식(expndInptMthCd)은 대화창에서 늘 직접입력이라 회원에게 뜻이 없다. 비어 오면 [확인]이 꺼지는 이유가 보이게 줄을 둔다
+ */
+export const HIDDEN_ROW_FIELDS = ['expndInptMthCd'];
+
 /** 검사 수치 저장 도구와 직접 입력 항목 코드(HLTG12 직접입력) */
 export const INSPECTION_TOOL = 'draft_inspection_values';
 const DIRECT_INPUT_ARTICLE = 'HLTC0035';
@@ -90,7 +96,11 @@ export const requiredFields = (card, input) => {
  */
 const missingItemFields = (card, input) =>
   Object.entries(card.params).flatMap(([field, param]) => {
-    if (param.type !== 'array' || !param.items || !Array.isArray(input[field])) {
+    if (
+      param.type !== 'array' ||
+      !param.items ||
+      !Array.isArray(input[field])
+    ) {
       return [];
     }
     return input[field].flatMap((row, index) =>
@@ -350,7 +360,8 @@ export const cardRows = (card, input) => {
       isMissing: missing.includes(field),
       isEditable: editable.includes(field),
     }))
-    .filter((row) => row.isMissing || !isEmptyValue(row.value));
+    .filter((row) => row.isMissing || !isEmptyValue(row.value))
+    .filter((row) => row.isMissing || !HIDDEN_ROW_FIELDS.includes(row.field));
 };
 
 /** 시간 입력 칸: 일시 칸과 짝 */

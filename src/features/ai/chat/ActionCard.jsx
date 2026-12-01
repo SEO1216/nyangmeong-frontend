@@ -84,7 +84,7 @@ function ResultLine({
  * - 처리한 카드: 결과 요약 메시지 자리에 결과 줄(케어 캘린더 바로가기 포함)
  * - 지난 카드·버린 카드는 그리지 않는다
  * - 받자마자 실행하는 카드(isAuto)는 실행·결과 저장 중에 그리지 않는다(결과 줄만, 사람 결정 2026-11-27)
- * - 삭제 카드(DELETE): 칸 대신 대상 글(targetText) 한 줄, [확인] 대신 빨간 [삭제]
+ * - 삭제 카드(DELETE): 칸 대신 대상 글(targetText) 한 줄(비면 회색 "무엇을 지울지 말로 알려 주세요"), [확인] 대신 빨간 [삭제]
  * - delete_로 시작하는 POST 도구(조건 전체 삭제): 칸은 그대로, 버튼만 빨간 [삭제]
  */
 export default function ActionCard({
@@ -159,9 +159,14 @@ export default function ActionCard({
           </p>
         )}
         {isDelete ? (
-          card.targetText && (
+          card.targetText ? (
             <p className="text-base leading-6 break-keep text-ink-2">
               {card.targetText}
+            </p>
+          ) : (
+            /** 대상 글이 비면 무엇을 지우는지 말로 정하게(차이 G) */
+            <p className="text-sm leading-[22px] text-subtle">
+              무엇을 지울지 말로 알려 주세요
             </p>
           )
         ) : (
