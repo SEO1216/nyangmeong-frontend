@@ -56,15 +56,19 @@ export default function FloatingButtons({ hasBottomNav = false }) {
       }`}
     >
       {dock.folded && (
-        <button
-          type="button"
-          className="relative flex h-16 w-8 items-center justify-center rounded-l-[32px] after:absolute after:inset-y-0 after:-left-3 after:right-0 after:content-[''] border border-r-0 border-fab-line bg-fab text-brand-500 drop-shadow-[0_4px_4px_rgba(0,0,0,0.05)]"
-          aria-label="AI 매니저 펼치기"
-          /** 보이는 탭은 32px, 누르는 영역은 왼쪽으로 12px 넓혀 44px */
-          onClick={dock.expand}
-        >
-          <img src={arrow} alt="" width={7} height={13} />
-        </button>
+        /** 접힌 동안 말풍선은 접힘 탭 왼쪽에 붙인다. 펼쳐도 지우지 않고 [AI]를 누를 때 지운다(추가-1) */
+        <div className="relative">
+          {dock.bubbleVisible && <AiBubble />}
+          <button
+            type="button"
+            className="relative flex h-16 w-8 items-center justify-center rounded-l-[32px] after:absolute after:inset-y-0 after:-left-3 after:right-0 after:content-[''] border border-r-0 border-fab-line bg-fab text-brand-500 drop-shadow-[0_4px_4px_rgba(0,0,0,0.05)]"
+            aria-label="AI 매니저 펼치기"
+            /** 보이는 탭은 32px, 누르는 영역은 왼쪽으로 12px 넓혀 44px */
+            onClick={dock.expand}
+          >
+            <img src={arrow} alt="" width={7} height={13} />
+          </button>
+        </div>
       )}
       {/** AI·등록 묶음: 모바일에서 어느 쪽을 오른쪽으로 끌어도 같이 밀려 접힌다.
        * 접혀도 지우지 않고 숨겨 캐릭터 이미지를 다시 그리지 않는다(펼칠 때 로딩 칸 없음) */}
@@ -79,21 +83,7 @@ export default function FloatingButtons({ hasBottomNav = false }) {
         {...dock.dragHandlers}
       >
         <div className="relative">
-          {dock.bubbleVisible && (
-            /** 도트 말풍선(브랜드색 2px 계단 테두리, 가운데 계단 꼬리). 760 이상은 캐릭터 위 가운데·위아래로, 미만은 캐릭터 왼쪽·좌우로 흔들린다.
-             * 꼬리 자리만큼 캐릭터와 띄운다(웹 14px·모바일 12px). 모바일은 글자 12px·여백 6×11px로 웹보다 약 30% 작게(테두리·꼬리 칸은 2px 그대로) */
-            <div
-              role="status"
-              className="pixel-bubble absolute bottom-full left-1/2 mb-3.5 -translate-x-1/2 whitespace-nowrap bg-white px-4 py-[9px] text-base font-semibold leading-5 tracking-[-0.03em] text-brand-500 motion-safe:animate-pixel-bob max-[760px]:bottom-auto max-[760px]:left-auto max-[760px]:right-full max-[760px]:translate-x-0 max-[760px]:top-1/2 max-[760px]:mb-0 max-[760px]:mr-3 max-[760px]:-translate-y-1/2 max-[760px]:px-[11px] max-[760px]:py-1.5 max-[760px]:text-xs max-[760px]:leading-[14px] motion-safe:max-[760px]:animate-pixel-bob-x"
-            >
-              AI 매니저
-              {/** 꼬리: 2px 점에서 계단을 그림자로 찍으므로 점을 꼬리 너비 반(8px)+2px만큼 앞에 둔다 */}
-              <span
-                aria-hidden="true"
-                className="pixel-tail-down absolute left-[calc(50%-10px)] top-[calc(100%-2px)] size-0.5 max-[760px]:pixel-tail-right max-[760px]:left-[calc(100%-2px)] max-[760px]:top-[calc(50%-10px)]"
-              />
-            </div>
-          )}
+          {dock.bubbleVisible && <AiBubble />}
           <button
             type="button"
             className="flex items-center justify-center"
@@ -122,6 +112,27 @@ export default function FloatingButtons({ hasBottomNav = false }) {
       {isRegisterOpen && (
         <PetFormModal onClose={() => setIsRegisterOpen(false)} />
       )}
+    </div>
+  );
+}
+
+/**
+ * 첫 방문 'AI 매니저' 도트 말풍선(브랜드색 2px 계단 테두리, 가운데 계단 꼬리). 감싼 relative 요소 기준으로 놓인다.
+ * 760 이상은 위 가운데·위아래로, 미만은 왼쪽·좌우로 흔들린다(모바일은 펼친 캐릭터·접힘 탭 둘 다 왼쪽).
+ * 꼬리 자리만큼 띄운다(웹 14px·모바일 12px). 모바일은 글자 12px·여백 6×11px로 웹보다 약 30% 작게(테두리·꼬리 칸은 2px 그대로)
+ */
+function AiBubble() {
+  return (
+    <div
+      role="status"
+      className="pixel-bubble absolute bottom-full left-1/2 mb-3.5 -translate-x-1/2 whitespace-nowrap bg-white px-4 py-[9px] text-base font-semibold leading-5 tracking-[-0.03em] text-brand-500 motion-safe:animate-pixel-bob max-[760px]:bottom-auto max-[760px]:left-auto max-[760px]:right-full max-[760px]:translate-x-0 max-[760px]:top-1/2 max-[760px]:mb-0 max-[760px]:mr-3 max-[760px]:-translate-y-1/2 max-[760px]:px-[11px] max-[760px]:py-1.5 max-[760px]:text-xs max-[760px]:leading-[14px] motion-safe:max-[760px]:animate-pixel-bob-x"
+    >
+      AI 매니저
+      {/** 꼬리: 2px 점에서 계단을 그림자로 찍으므로 점을 꼬리 너비 반(8px)+2px만큼 앞에 둔다 */}
+      <span
+        aria-hidden="true"
+        className="pixel-tail-down absolute left-[calc(50%-10px)] top-[calc(100%-2px)] size-0.5 max-[760px]:pixel-tail-right max-[760px]:left-[calc(100%-2px)] max-[760px]:top-[calc(50%-10px)]"
+      />
     </div>
   );
 }
