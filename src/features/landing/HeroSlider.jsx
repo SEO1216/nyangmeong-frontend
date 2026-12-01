@@ -69,7 +69,7 @@ export default function HeroSlider() {
     <section
       id="home"
       ref={sectionRef}
-      className="relative flex h-dvh w-full flex-col items-center justify-center overflow-hidden bg-black"
+      className="relative flex h-dvh w-full snap-start flex-col items-center justify-center overflow-hidden bg-black"
     >
       <div className="absolute inset-0 z-0 size-full bg-black">
         {hasMoved && (
