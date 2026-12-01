@@ -1,12 +1,12 @@
 import {
   BadgeCheck,
-  Camera,
   Coins,
   MessageCircleQuestion,
   NotebookPen,
   ReceiptText,
   Route,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
@@ -264,26 +264,10 @@ export const AI_FEATURES = [
   },
 ];
 
-// 도트 캐릭터 섹션: 캐릭터 둘레에 하나씩 나타나는 기능 칩 (왼쪽 2개, 오른쪽 2개)
+// 도트 캐릭터 섹션: 설명 문장 아래에 하나씩 나타나는 짧은 칩
 export const DOT_FEATURES = [
-  {
-    icon: Camera,
-    title: '사진으로 만들기',
-    desc: '사진 한 장이면 우리 아이를 닮은 캐릭터가 생겨요.',
-  },
-  {
-    icon: Shirt,
-    title: '꾸미기',
-    desc: '부위별로 아이템을 입혀 나만의 모습으로 꾸며요.',
-  },
-  {
-    icon: Coins,
-    title: '포인트와 아이템 상점',
-    desc: '포인트를 모아 상점에서 새 아이템을 골라요.',
-  },
-  {
-    icon: BadgeCheck,
-    title: '대표 캐릭터',
-    desc: '대표로 정한 아이가 AI 매니저의 얼굴이 돼요.',
-  },
+  { icon: Shirt, title: '꾸미기' },
+  { icon: Coins, title: '포인트 모으기' },
+  { icon: ShoppingBag, title: '아이템 상점' },
+  { icon: BadgeCheck, title: '대표 캐릭터' },
 ];

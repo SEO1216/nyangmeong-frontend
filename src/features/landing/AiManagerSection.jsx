@@ -7,7 +7,7 @@ import useInView from '@/hooks/useInView';
 import FadeIn from './FadeIn';
 import { AI_FEATURES, DOT_FEATURES } from './landingData';
 
-const BUBBLE_GAP_MS = 700;
+const BUBBLE_GAP_MS = 300;
 
 // 사진에서 새끼고양이 얼굴을 자르는 범위(원본 864×575 기준)
 const CROP = { x: 303, y: 143, size: 230 };
@@ -30,10 +30,10 @@ function Bubble({ message, index, isActive, isFirstAi }) {
   }, []);
 
   const isShown = isMounted && isActive;
-  const motion = `transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none ${
+  const motion = `transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${
     isShown ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
   }`;
-  const style = { transitionDelay: `${300 + index * BUBBLE_GAP_MS}ms` };
+  const style = { transitionDelay: `${50 + index * BUBBLE_GAP_MS}ms` };
 
   if (message.from === 'me') {
     return (
@@ -71,9 +71,9 @@ function Bubble({ message, index, isActive, isFirstAi }) {
   );
 }
 
-const AUTO_MS = 6000;
+const AUTO_MS = 2000;
 
-// isInView: 화면에 보이는 동안만 기능을 자동으로 돌린다. 사람이 직접 누르면 멈춘다
+// isInView: 화면에 보이면 기능을 처음부터 끝까지 한 번 자동으로 넘긴다. 사람이 직접 누르면 멈춘다
 function ChatBlock({ isInView }) {
   const [activeId, setActiveId] = useState(AI_FEATURES[0].id);
   const [isPaused, setIsPaused] = useState(false);
@@ -81,10 +81,13 @@ function ChatBlock({ isInView }) {
 
   useEffect(() => {
     if (!isInView || isPaused) return undefined;
-    const timer = setTimeout(() => {
-      const index = AI_FEATURES.findIndex((feature) => feature.id === activeId);
-      setActiveId(AI_FEATURES[(index + 1) % AI_FEATURES.length].id);
-    }, AUTO_MS);
+    const index = AI_FEATURES.findIndex((feature) => feature.id === activeId);
+    // 처음부터 마지막 기능까지 한 번만 보여 주고 멈춘다
+    if (index >= AI_FEATURES.length - 1) return undefined;
+    const timer = setTimeout(
+      () => setActiveId(AI_FEATURES[index + 1].id),
+      AUTO_MS,
+    );
     return () => clearTimeout(timer);
   }, [isInView, isPaused, activeId]);
   const firstAiIndex = active.chat.findIndex((m) => m.from === 'ai');
@@ -204,23 +207,15 @@ function CharacterCopy() {
 function DotFeature({ feature, style, className = '' }) {
   const Icon = feature.icon;
   return (
-    <li style={style} className={`flex items-start gap-4 ${className}`}>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#eef2f2] text-[#2c6669]">
-        <Icon className="size-5" aria-hidden="true" />
-      </span>
-      <span>
-        <span className="block text-[15px] font-semibold text-ink lg:text-[17px]">
-          {feature.title}
-        </span>
-        <span className="mt-0.5 block text-[13px] break-keep text-ink-2 lg:text-[14px]">
-          {feature.desc}
-        </span>
-      </span>
+    <li
+      style={style}
+      className={`inline-flex items-center gap-2 rounded-full border border-[#dfe9e8] bg-white px-4 py-2 text-[14px] font-medium text-ink shadow-[0_6px_18px_rgba(20,60,60,0.06)] lg:text-[15px] ${className}`}
+    >
+      <Icon className="size-4 text-[#2c6669]" aria-hidden="true" />
+      {feature.title}
     </li>
   );
 }
-
-const STEPS = ['사진', '변환 중', '도트 캐릭터'];
 
 // 앞 30%: 사진 카드가 슬라이드로 들어와 카드 자리에 얹힌다
 const SLIDE_END = 0.3;
@@ -239,7 +234,6 @@ function PixelConverter({ ref, className = '' }) {
   const artRef = useRef(null);
   const photoRef = useRef(null);
   const progressRef = useRef(0);
-  const [step, setStep] = useState(0);
 
   const paint = () => {
     const photo = photoRef.current;
@@ -285,7 +279,6 @@ function PixelConverter({ ref, className = '' }) {
       card.style.opacity = String(Math.min(1, slide * 3));
       card.style.transform = `translateX(${(1 - slide) * -200}px)`;
       artRef.current.style.opacity = String(segment(c, 0.85, 1));
-      setStep(c < SLIDE_END ? 0 : c < 0.98 ? 1 : 2);
     },
   }));
 
@@ -314,25 +307,13 @@ function PixelConverter({ ref, className = '' }) {
           />
         </div>
       </div>
-      <ol className="flex items-center gap-2" aria-label="변환 단계">
-        {STEPS.map((label, index) => (
-          <li
-            key={label}
-            className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors duration-300 md:text-[13px] ${
-              index === step
-                ? 'bg-brand-600 text-white'
-                : 'bg-[#eef2f2] text-ink-2'
-            }`}
-          >
-            {label}
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
 
-const PLAY_MS = 2200;
+const PLAY_MS = 1600;
+// 변환이 이 비율까지 진행되면 칩을 띄운다(끝날 때까지 기다리지 않는다)
+const CHIPS_AT = 0.3;
 
 // 섹션이 화면에 들어오면 스크롤과 상관없이 바로 재생한다
 export default function AiManagerSection() {
@@ -340,7 +321,7 @@ export default function AiManagerSection() {
   const isChatInView = useInView(chatRef, { threshold: 0.4 });
   const photoRef = useRef(null);
   const converterRef = useRef(null);
-  const isPhotoInView = useInView(photoRef, { threshold: 0.3, isOnce: true });
+  const isPhotoInView = useInView(photoRef, { threshold: 0.2, isOnce: true });
   const [isDone, setIsDone] = useState(false);
 
   useEffect(() => {
@@ -355,8 +336,8 @@ export default function AiManagerSection() {
     const tick = (now) => {
       const t = clamp((now - startAt) / PLAY_MS);
       converterRef.current.set(ease(t));
+      if (t >= CHIPS_AT) setIsDone(true);
       if (t < 1) frame = requestAnimationFrame(tick);
-      else setIsDone(true);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -385,11 +366,11 @@ export default function AiManagerSection() {
                 className="size-[240px] md:size-[300px]"
               />
             </div>
-            <div className="flex w-full flex-col items-center lg:order-1 lg:w-auto lg:max-w-[460px] lg:items-start">
+            <div className="flex w-full flex-col items-center lg:order-1 lg:w-auto lg:max-w-[560px] lg:items-start">
               <FadeIn delay={100}>
                 <CharacterCopy />
               </FadeIn>
-              <ul className="mt-8 w-full max-w-md space-y-5 lg:w-auto lg:max-w-none">
+              <ul className="mt-8 flex flex-wrap justify-center gap-2.5 lg:flex-nowrap lg:justify-start">
                 {DOT_FEATURES.map((feature, index) => (
                   <DotFeature
                     key={feature.title}

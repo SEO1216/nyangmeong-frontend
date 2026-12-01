@@ -1,6 +1,5 @@
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import processBg from '@/assets/landing/banner/petStory.png';
 import useInView from '@/hooks/useInView';
 import useMediaQuery from '@/hooks/useMediaQuery';
 import FadeIn from './FadeIn';
@@ -9,42 +8,48 @@ import { PROCESS_STEPS } from './landingData';
 
 const STEP_MS = 600;
 
-// 차례가 된 카드는 흰색으로 바뀌어 그대로 남고, 아직인 카드는 사진 위에 뜬 반투명 유리 카드
+// 카드는 처음부터 흰색이고, 차례가 된 카드는 살짝 떠오르며 색이 살아난다
 function ProcessCard({ item, index, activeIndex, isDesktop }) {
   const ref = useRef(null);
   const isCardInView = useInView(ref, { threshold: 0.6 });
   const isActive = isDesktop ? index <= activeIndex : isCardInView;
   return (
     <FadeIn
-      delay={300 + index * 200}
+      delay={400 + index * 300}
       className="w-[280px] shrink-0 snap-center xl:w-auto"
     >
       <div
         ref={ref}
-        className={`relative flex h-[360px] w-full flex-col rounded-[20px] border p-7 text-left transition-[background-color,border-color,color,transform,box-shadow] duration-700 ${
+        className={`relative flex h-[360px] w-full flex-col rounded-[20px] bg-white p-7 text-left transition-all duration-700 ${
           isActive
-            ? '-translate-y-2 border-white bg-white text-ink shadow-[0_20px_50px_rgba(0,0,0,0.25)]'
-            : 'border-white/25 bg-white/10 text-white backdrop-blur-md'
+            ? '-translate-y-2.5 shadow-[0_24px_50px_rgba(0,0,0,0.3)]'
+            : 'shadow-[0_8px_24px_rgba(0,0,0,0.12)]'
         }`}
       >
         <span
           className={`text-[13px] font-semibold tracking-wider transition-colors duration-700 ${
-            isActive ? 'text-brand-600' : 'text-white/70'
+            isActive ? 'text-brand-600' : 'text-[#9aa5a5]'
           }`}
         >
           {item.step}
         </span>
-        <div className="mt-4 size-[88px] overflow-hidden rounded-2xl bg-white p-1">
-          <img src={item.icon} alt="" className="size-full object-contain" />
+        <div className="mt-4 size-[88px] overflow-hidden rounded-2xl">
+          <img
+            src={item.icon}
+            alt=""
+            className={`size-full object-contain transition-all duration-700 ${
+              isActive ? 'opacity-100 grayscale-0' : 'opacity-40 grayscale'
+            }`}
+          />
         </div>
-        <h3 className="mt-6 text-[20px] font-semibold break-keep">
-          {item.title}
-        </h3>
-        <p
-          className={`mt-2 text-[14px] leading-relaxed break-keep transition-colors duration-700 ${
-            isActive ? 'text-ink-2' : 'text-white/75'
+        <h3
+          className={`mt-6 text-[20px] font-semibold break-keep transition-colors duration-700 ${
+            isActive ? 'text-brand-600' : 'text-ink'
           }`}
         >
+          {item.title}
+        </h3>
+        <p className="mt-2 text-[14px] leading-relaxed break-keep text-ink-2">
           {item.description}
         </p>
         <span
@@ -52,7 +57,7 @@ function ProcessCard({ item, index, activeIndex, isDesktop }) {
           className={`absolute right-5 bottom-5 flex size-9 items-center justify-center rounded-full border transition-colors duration-700 ${
             isActive
               ? 'border-transparent bg-brand-600 text-white'
-              : 'border-white/40 text-white/80'
+              : 'border-[#d9dfdf] text-[#9aa5a5]'
           }`}
         >
           <ArrowRight className="size-4" />
@@ -88,16 +93,8 @@ export default function ProcessSection() {
     <section
       id="process"
       ref={sectionRef}
-      className="relative isolate flex w-full scroll-mt-20 flex-col items-center justify-center overflow-hidden min-h-dvh snap-start py-24"
+      className="relative flex w-full scroll-mt-20 flex-col items-center justify-center overflow-hidden bg-[#17403f] min-h-dvh snap-start py-24"
     >
-      {/* 사진은 흐리게 깔고 어두운 막을 얹어, 해상도가 낮아도 글이 잘 읽히게 한다 */}
-      <img
-        src={processBg}
-        alt=""
-        className="absolute inset-0 -z-20 size-full scale-110 object-cover blur-[6px]"
-      />
-      <div className="absolute inset-0 -z-10 bg-black/60" />
-
       <div className="mx-auto w-full max-w-[1440px]">
         <SectionTitle
           isLight
