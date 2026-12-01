@@ -155,6 +155,7 @@ const isRecent = (regDt) => {
 export default function ConversationMessages({
   messages,
   fallbackCount,
+  fallbackMsgSn,
   actionCards = [],
   latestGroupKey,
   photoPreviews = {},
@@ -175,33 +176,37 @@ export default function ConversationMessages({
   );
 
   /** 케어 캘린더 바로가기: 등록 도구 결과가 방금 저장된 마지막 메시지일 때만(FN-AIM-012-15) */
-  const renderCard = (item, revealKey = null) => (
-    <RevealGate key={`card-${item.key}`} revealKey={revealKey}>
-      <li className="empty:hidden">
-        <ActionCard
-          item={item}
-          isActive={item.group === latestGroupKey}
-          hasCalendarLink={
-            CALENDAR_TOOLS.includes(item.card.tool) &&
-            item.resultMsgSn != null &&
-            item.resultMsgSn === lastSn
-          }
-          isChoiceDisabled={isChoiceDisabled}
-          onChoosePet={onChoosePet}
-          onConfirm={() => onConfirmAction(item.key)}
-          onCancel={() => onCancelAction(item.key)}
-          onChangeInput={(patch) => onChangeAction(item.key, patch)}
-          onRetrySave={() => onRetryAction(item.key)}
-          avatarPet={avatarPet}
-        />
-      </li>
+  /** anchorKey: 영수증 요약 말풍선처럼 요약 메시지 키로 알리는 글도 같이 기다린다 */
+  const renderCard = (item, revealKey = null, anchorKey = null) => (
+    <RevealGate key={`card-${item.key}`} revealKey={anchorKey}>
+      <RevealGate revealKey={revealKey}>
+        <li className="empty:hidden">
+          <ActionCard
+            item={item}
+            isActive={item.group === latestGroupKey}
+            hasCalendarLink={
+              CALENDAR_TOOLS.includes(item.card.tool) &&
+              item.resultMsgSn != null &&
+              item.resultMsgSn === lastSn
+            }
+            isChoiceDisabled={isChoiceDisabled}
+            onChoosePet={onChoosePet}
+            onConfirm={() => onConfirmAction(item.key)}
+            onCancel={() => onCancelAction(item.key)}
+            onChangeInput={(patch) => onChangeAction(item.key, patch)}
+            onRetrySave={() => onRetryAction(item.key)}
+            avatarPet={avatarPet}
+          />
+        </li>
+      </RevealGate>
     </RevealGate>
   );
 
   const renderMessage = (message) => {
     if (
       message.roleCd !== AI_ROLE.USER &&
-      message.cnvrsCn === FALLBACK_MESSAGE
+      (message.aiCnvrsMsgSn === fallbackMsgSn ||
+        message.cnvrsCn === FALLBACK_MESSAGE)
     ) {
       return (
         <li key={message.aiCnvrsMsgSn}>
@@ -210,6 +215,11 @@ export default function ConversationMessages({
             hasActions={message.aiCnvrsMsgSn === lastSn}
             hasFaqGuide={fallbackCount >= FAQ_FAIL_COUNT}
             avatarPet={avatarPet}
+            isTyping={
+              message.aiCnvrsMsgSn === lastSn && isRecent(message.regDt)
+            }
+            memoKey={messageTypingKey(message.aiCnvrsMsgSn)}
+            revealKey={messageTypingKey(message.aiCnvrsMsgSn)}
           />
         </li>
       );
@@ -269,7 +279,13 @@ export default function ConversationMessages({
       })}
       {atEnd.map((card) => renderCard(card))}
       {children && <li>{children}</li>}
-      {afterChildren.map((card) => renderCard(card, LIVE_ANSWER_KEY))}
+      {afterChildren.map((card) =>
+        renderCard(
+          card,
+          LIVE_ANSWER_KEY,
+          card.anchorSn == null ? null : messageTypingKey(card.anchorSn),
+        ),
+      )}
     </ul>
   );
 }

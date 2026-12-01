@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DEMO_ACCOUNTS } from '@/api/env';
 import { showToast } from '@/components/toastStore';
@@ -7,7 +7,8 @@ import FaqSection from '@/features/landing/FaqSection';
 import HeroSlider from '@/features/landing/HeroSlider';
 import LandingFooter from '@/features/landing/LandingFooter';
 import LandingHeader from '@/features/landing/LandingHeader';
-import PartnersSection from '@/features/landing/PartnersSection';
+import HealthShowcaseSection from '@/features/landing/HealthShowcaseSection';
+import AiManagerSection from '@/features/landing/AiManagerSection';
 import PortfolioModal from '@/features/landing/PortfolioModal';
 import ProcessSection from '@/features/landing/ProcessSection';
 import ServiceSection from '@/features/landing/ServiceSection';
@@ -25,6 +26,14 @@ export default function LandingPage() {
   const [heroKey, setHeroKey] = useState(0);
   /** 랜딩에 들어올 때마다 포트폴리오 안내를 띄운다 */
   const [isPortfolioOpen, setIsPortfolioOpen] = useState(true);
+  // 섹션이 화면 높이만큼 크므로, 스크롤이 멈출 때 가까운 섹션 맨 위로 맞춘다(랜딩에서만)
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.scrollSnapType = 'y proximity';
+    return () => {
+      root.style.scrollSnapType = '';
+    };
+  }, []);
   const redirect = new URLSearchParams(search).get('redirect');
   const loginTo = redirect
     ? `${PATHS.LOGIN}?redirect=${encodeURIComponent(redirect)}`
@@ -87,7 +96,8 @@ export default function LandingPage() {
         <HeroSlider key={heroKey} />
         <ServiceSection />
         <ProcessSection />
-        <PartnersSection />
+        <HealthShowcaseSection />
+        <AiManagerSection />
         <CountSection />
         <FaqSection />
       </main>

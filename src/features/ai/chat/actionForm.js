@@ -11,6 +11,12 @@ import { addDays, addMonths, getTodayYmd } from '@/utils/formatDate';
  */
 const OMITTED_FIELDS = ['schdlSrcCd', 'rprsIconId'];
 
+/**
+ * 값은 보내지만 카드 줄로 보이지 않는 칸(차이 A, 사람 결정 2026-12-01)
+ * - 지출 입력 방식(expndInptMthCd)은 대화창에서 늘 직접입력이라 회원에게 뜻이 없다. 비어 오면 [확인]이 꺼지는 이유가 보이게 줄을 둔다
+ */
+export const HIDDEN_ROW_FIELDS = ['expndInptMthCd'];
+
 /** 검사 수치 저장 도구와 직접 입력 항목 코드(HLTG12 직접입력) */
 export const INSPECTION_TOOL = 'draft_inspection_values';
 const DIRECT_INPUT_ARTICLE = 'HLTC0035';
@@ -90,7 +96,11 @@ export const requiredFields = (card, input) => {
  */
 const missingItemFields = (card, input) =>
   Object.entries(card.params).flatMap(([field, param]) => {
-    if (param.type !== 'array' || !param.items || !Array.isArray(input[field])) {
+    if (
+      param.type !== 'array' ||
+      !param.items ||
+      !Array.isArray(input[field])
+    ) {
       return [];
     }
     return input[field].flatMap((row, index) =>
@@ -148,6 +158,30 @@ export const isDeleteCard = (card) =>
  */
 export const isDeleteTool = (card) =>
   isDeleteCard(card) || (card.tool?.startsWith('delete_') ?? false);
+
+/** 버튼 글로 쓰지 않는 동사: 진행(섞임)·취소(닫는 [취소]와 겹침)는 [확인] (사람 결정 2026-12-01) */
+const PLAIN_VERBS = ['등록', '수정', '진행', '취소'];
+
+/** 빨간 버튼 동사: 되돌릴 수 없는 일만 (사람 결정 2026-12-01) */
+const DANGER_VERBS = ['삭제', '해제', '거절'];
+
+/**
+ * 확인 카드 버튼 글·색(차이 F, docs/ai-action-cards.md)
+ * - card.verb(AI 카드의 도구 동사, ai tool_prompts.yaml verb)가 있으면 그 동사([해제]·[거절]·[수락]·[저장] …)
+ * - 동사가 등록·수정·진행·취소면 [확인], 빨강은 동사가 삭제·해제·거절일 때만(케어 완료 취소 DELETE도 파랑)
+ * - 동사가 없으면(AI가 아직 싣지 않음) 지우는 도구는 빨간 [삭제], 그 밖은 [확인]
+ */
+export const actionButton = (card) => {
+  const { verb } = card;
+  if (!verb) {
+    const isDanger = isDeleteTool(card);
+    return { text: isDanger ? '삭제' : '확인', isDanger };
+  }
+  return {
+    text: PLAIN_VERBS.includes(verb) ? '확인' : verb,
+    isDanger: DANGER_VERBS.includes(verb),
+  };
+};
 
 /**
  * 쿼리 번호 목록(delete_expenses의 expndSn)은 같은 이름을 되풀이해 보낸다(?expndSn=1&expndSn=2)
@@ -282,11 +316,65 @@ export const isValueList = (param) =>
  * 서버가 만드는 칸(generated: uuid, 예: 구매 중복 방지 키 idmptDmndId): 카드 하나에 한 번 만든다
  * - Java 요청에만 싣고 결과 저장·다음 메시지 input에는 싣지 않는다(useActionCards)
  */
-export const generatedInput = (card) =>
-  Object.fromEntries(
+export const generatedInput = (card, input = {}) => ({
+  ...Object.fromEntries(
     Object.entries(card.params)
       .filter(([, param]) => param.generated === 'uuid')
       .map(([field]) => [field, crypto.randomUUID()]),
+  ),
+  ...generatedLineInput(card, input),
+});
+
+/**
+ * 목록 칸 줄 안의 서버가 만드는 칸(예: 지출 등록 lines[n].idmptDmndId): 줄마다 하나씩(추가-1)
+ * - { lines: [{ idmptDmndId }, …] }처럼 줄 순서대로, 줄 안 generated 칸이 없는 목록 칸은 뺀다
+ */
+const generatedLineInput = (card, input) =>
+  Object.fromEntries(
+    Object.entries(card.params)
+      .filter(([field, param]) => {
+        if (param.type !== 'array' || !Array.isArray(input[field])) {
+          return false;
+        }
+        return Object.values(param.items ?? {}).some(
+          (item) => item?.generated === 'uuid',
+        );
+      })
+      .map(([field, param]) => {
+        const lineFields = Object.entries(param.items)
+          .filter(([, item]) => item?.generated === 'uuid')
+          .map(([lineField]) => lineField);
+        return [
+          field,
+          input[field].map(() =>
+            Object.fromEntries(
+              lineFields.map((lineField) => [lineField, crypto.randomUUID()]),
+            ),
+          ),
+        ];
+      }),
+  );
+
+/**
+ * Java 요청 input에 서버가 만드는 칸 값을 합친다: 맨 위 칸은 그대로, 목록 칸은 줄마다 그 줄 값을 더한다(추가-1)
+ * - 줄이 늘어 값이 모자라면 그 줄은 새로 만든다
+ */
+export const withGenerated = (card, input, generated) =>
+  Object.fromEntries(
+    Object.entries({ ...input, ...generated }).map(([field, value]) => {
+      const lines = input[field];
+      if (!Array.isArray(generated[field])) return [field, value];
+      /** 목록 칸이 비었으면 줄 값만 보내지 않는다 */
+      if (!Array.isArray(lines)) return [field, lines];
+      const fresh = generatedLineInput(card, { [field]: lines })[field] ?? [];
+      return [
+        field,
+        lines.map((line, index) => ({
+          ...line,
+          ...(value[index] ?? fresh[index]),
+        })),
+      ];
+    }),
   );
 
 /**
@@ -350,7 +438,8 @@ export const cardRows = (card, input) => {
       isMissing: missing.includes(field),
       isEditable: editable.includes(field),
     }))
-    .filter((row) => row.isMissing || !isEmptyValue(row.value));
+    .filter((row) => row.isMissing || !isEmptyValue(row.value))
+    .filter((row) => row.isMissing || !HIDDEN_ROW_FIELDS.includes(row.field));
 };
 
 /** 시간 입력 칸: 일시 칸과 짝 */

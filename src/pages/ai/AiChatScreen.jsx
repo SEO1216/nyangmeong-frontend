@@ -8,7 +8,12 @@ import ConversationHeader, {
 } from '@/features/ai/chat/ConversationHeader';
 import ConversationMessages from '@/features/ai/chat/ConversationMessages';
 import AnswerBubble from '@/features/ai/chat/AnswerBubble';
-import { LIVE_ANSWER_KEY } from '@/features/ai/chat/useTypewriter';
+import {
+  LIVE_ANSWER_KEY,
+  markRevealed,
+  messageTypingKey,
+  useIsRevealing,
+} from '@/features/ai/chat/useTypewriter';
 import FallbackBubble from '@/features/ai/chat/FallbackBubble';
 import ConversationSidebar from '@/features/ai/chat/ConversationSidebar';
 import ReceiptAnalysisBubble from '@/features/ai/chat/ReceiptAnalysisBubble';
@@ -28,9 +33,10 @@ import { IMAGE_KIND } from '@/features/ai/api';
 import { AI_ROLE } from '@/features/ai/shared/aiCodes';
 import {
   FALLBACK_MESSAGE,
-  getFallbackCount,
-  increaseFallbackCount,
-  resetFallbackCount,
+  NO_FALLBACK,
+  getFallback,
+  increaseFallback,
+  resetFallback,
 } from '@/features/ai/shared/fallbackCount';
 import { toRoute } from '@/features/ai/shared/screenPaths';
 import { AiHostContext } from '@/features/ai/chat/aiHost';
@@ -47,7 +53,10 @@ import useAnswerStream from '@/features/ai/chat/useAnswerStream';
 import useChatReceipt from '@/features/ai/chat/useChatReceipt';
 import useChatCheckupPdf from '@/features/ai/chat/useChatCheckupPdf';
 import useChatLesion, { LESION_KIND } from '@/features/ai/chat/useChatLesion';
-import { attachFile } from '@/features/ai/chat/actionForm';
+import useChatExpenseReceipt from '@/features/ai/chat/useChatExpenseReceipt';
+import AiAvatar from '@/features/ai/chat/AiAvatar';
+import AnalyzingStatus from '@/components/AnalyzingStatus';
+import { attachFile, fileFields } from '@/features/ai/chat/actionForm';
 import { isPdfFile } from '@/utils/chatAttachment';
 import RouteGuideBubble from '@/features/ai/chat/RouteGuideBubble';
 import WelcomeMessage from '@/features/ai/chat/WelcomeMessage';
@@ -58,6 +67,18 @@ import { PATHS } from '@/routes/paths';
 /** 서버 메시지 중 가장 큰 번호(가짜 메시지는 음수) */
 const lastServerSn = (messages) =>
   Math.max(0, ...messages.map((message) => message.aiCnvrsMsgSn));
+
+/** 가계부 영수증을 분석하는 동안의 사진 말풍선 상태: 칩·버튼 없이 비워 두고 분석 표시는 화면이 그린다 */
+const EXPENSE_ANALYZING = 'expense-analyzing';
+
+/**
+ * 사진 턴 AGENT: 받은 카드의 빈 파일 칸에 붙인 사진을 넣을 칸(빈 칸이 있는 첫 카드만)
+ * - 필수가 아닌 사진 칸(프로필 사진 수정 등)도 넣는다
+ */
+const emptyFileFields = (card) =>
+  fileFields(card).filter(
+    (field) => card.input?.[field] == null || card.input[field] === '',
+  );
 
 /** 이 창에서 받은 확인 카드의 화면 키 */
 let nextCardKey = 1;
@@ -207,6 +228,8 @@ export default function AiChatScreen({
     pickedPetSn !== undefined && !isPickedGone ? pickedPetSn : defaultPetSn;
   /** 선택된 대화 번호 */
   const [selectedRoomSn, setSelectedRoomSn] = useState(null);
+  /** 사이드바 등에서 방을 고른 횟수: 같은 방을 다시 골라도 보관한 카드를 다시 되살린다 */
+  const [roomOpenCount, setRoomOpenCount] = useState(0);
   /** 첫 메시지 */
   const [firstMessage, setFirstMessage] = useState(initialMessage);
   /** 본창 검색창에서 넘긴 사진 받기 함수 */
@@ -219,6 +242,8 @@ export default function AiChatScreen({
   const actions = useActionCards({
     onAgentReady: (params) => handleAgentReady(params),
   });
+  /** 영수증 저장 카드를 받은 방: onSaved 바로 뒤 onCard라 화면 상태(selectedRoomSn)보다 먼저 안다 */
+  const receiptRoomRef = useRef(null);
   const answer = useAnswerStream();
   /** 영수증 파일 고르기 창 */
   const fileInputRef = useRef(null);
@@ -232,14 +257,47 @@ export default function AiChatScreen({
   const receipt = useChatReceipt({
     registeredRecptSns,
     onSaved: ({ aiCnvrsRoomSn }) => {
+      receiptRoomRef.current = aiCnvrsRoomSn;
       setFirstMessage(null);
       setSelectedRoomSn(aiCnvrsRoomSn);
     },
     /** 인식 성공: receipt-card의 영수증 저장 확인 카드를 요약 아래에(추가-3) */
     onCard: ({ action, afterMsgSn, anchorSn }) =>
       actions.add([
-        { key: nextCardKey++, card: action, afterSn: afterMsgSn, anchorSn },
+        {
+          key: nextCardKey++,
+          aiCnvrsRoomSn: receiptRoomRef.current,
+          card: action,
+          afterSn: afterMsgSn,
+          anchorSn,
+        },
       ]),
+  });
+  /**
+   * 가계부 영수증 분석(EXPENSE_RECEIPT): expense-card 요약은 저장 메시지로, 지출 등록 카드는 그 요약 뒤
+   * - 카드를 못 만들거나(NO_TOOL) 결과 저장이 실패하면 사진 말풍선이 [가계부 열기]를 보인다
+   */
+  const expenseReceipt = useChatExpenseReceipt({
+    onSaved: ({ aiCnvrsRoomSn }) => {
+      setFirstMessage(null);
+      setSelectedRoomSn(aiCnvrsRoomSn);
+    },
+    onCard: ({ aiCnvrsRoomSn, action, afterMsgSn, anchorSn }) =>
+      actions.add([
+        {
+          key: nextCardKey++,
+          aiCnvrsRoomSn,
+          card: action,
+          afterSn: afterMsgSn,
+          anchorSn,
+        },
+      ]),
+    onNoCard: () =>
+      setImage((prev) =>
+        prev?.status === EXPENSE_ANALYZING
+          ? { ...prev, status: 'expense', isChosen: false }
+          : prev,
+      ),
   });
   /**
    * 영수증 인식 실패 [직접 입력]: 실패 말풍선 아래 검진기록 등록 확인 카드(추가-2)
@@ -251,6 +309,7 @@ export default function AiChatScreen({
     actions.add([
       {
         key: nextCardKey++,
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn ?? selectedRoomSn,
         card: buildCheckupCard({
           recptSn: target.result?.recptSn,
           pet: target.pet,
@@ -334,6 +393,7 @@ export default function AiChatScreen({
       actions.add([
         {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           card: action,
           afterSn: afterMsgSn,
           anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -353,6 +413,7 @@ export default function AiChatScreen({
     actions.add([
       {
         key,
+        aiCnvrsRoomSn: checkupDraft.aiCnvrsRoomSn,
         card: buildCheckupCard({
           pet: checkupDraft.pet,
           checkupTypes: CHECKUP_TYPES,
@@ -364,11 +425,12 @@ export default function AiChatScreen({
     setCheckupDraft({ ...checkupDraft, cardKey: key });
   };
   /** checkup-card가 준 확인 카드를 요약 메시지 뒤에 */
-  const addCheckupCard = ({ messages, action, afterMsgSn }) => {
+  const addCheckupCard = ({ aiCnvrsRoomSn, messages, action, afterMsgSn }) => {
     if (!action) return;
     actions.add([
       {
         key: nextCardKey++,
+        aiCnvrsRoomSn,
         card: action,
         afterSn: afterMsgSn,
         anchorSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
@@ -410,22 +472,36 @@ export default function AiChatScreen({
   };
   /**
    * 첨부 사진 흐름(진료 영수증은 receipt가 이어 받음)
-   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, beforeSn }
-   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호
+   * - { id, file, text, previewUrl, status, pet, characterStatus, errorMessage, isRetryable, aiCnvrsRoomSn, replySn, beforeSn }
+   * - aiCnvrsRoomSn: image-intent가 사진 턴을 저장한 방(저장 전 null), beforeSn: 보내기 전 마지막 서버 메시지 번호, replySn: 판단 안내 AI 메시지 번호
    */
   const [image, setImage] = useState(null);
   /** 이번에 보낸 사진 미리보기: 저장된 사진 메시지 번호 → 주소 */
   const [photoPreviews, setPhotoPreviews] = useState({});
   /** 만든 미리보기 주소: 저장 메시지가 계속 쓰므로 화면을 떠날 때 한꺼번에 해제 */
   const previewUrlsRef = useRef([]);
-  /** 이동 안내 상태 */
+  /**
+   * 이동 안내 상태 { path, label, isModal, id, status, msgSn }
+   * - msgSn: 서버가 이 턴에 저장한 이동 안내 메시지. 이동 안내 말풍선이 떠 있는 동안은 목록에서 숨긴다(같은 안내가 두 번 보이지 않게)
+   */
   const [route, setRoute] = useState(null);
   /** 저장하지 않는 안내: 변환표에 없는 화면(fallback)·영수증 판정(receipt) */
   const [notice, setNotice] = useState(null);
   /** 보내기 전 마지막 서버 메시지 번호: 이보다 큰 내 메시지가 오면 임시 말풍선을 제거 */
   const [pendingAfterSn, setPendingAfterSn] = useState(0);
-  /** 선택된 대화의 연속 실패 횟수 */
-  const [fallbackCount, setFallbackCount] = useState(0);
+  /** 선택된 대화의 연속 실패 횟수·마지막 실패 메시지 번호 */
+  const [fallback, setFallback] = useState(NO_FALLBACK);
+  /** 사진 판단 안내 글(replySn)이 목록에 나와 다 펼쳐진 뒤에 칩·버튼을 보인다(사람 요청 2026-11-30) */
+  const imageReplySn = image?.replySn ?? null;
+  const isImageReplyRevealing = useIsRevealing(
+    imageReplySn == null ? null : messageTypingKey(imageReplySn),
+  );
+  const isImageReplyWaiting =
+    imageReplySn != null &&
+    (isImageReplyRevealing ||
+      !(conversation?.messages ?? []).some(
+        (message) => message.aiCnvrsMsgSn === imageReplySn,
+      ));
   const isAnswering =
     answer.status === 'waiting' ||
     answer.status === 'streaming' ||
@@ -464,6 +540,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     setCheckupDraft(null);
     resetImage();
   };
@@ -492,7 +569,7 @@ export default function AiChatScreen({
     setNotice(null);
     resetCards();
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   /**
@@ -500,7 +577,16 @@ export default function AiChatScreen({
    * - sentKeys: 이번 요청에 실은 확인 카드 번호들, 카드 없이 답하면(취소 말 등) 그 카드를 모두 버림
    * - attachedByKey: 이번에 입력창으로 보내 카드에 붙인 사진 { 카드 번호: { 칸: File } }(상태 반영 전이라 따로 받음)
    */
-  const handleResult = (result, afterSn, sentKeys = [], attachedByKey = {}) => {
+  /**
+   * photo: 사진 턴 AGENT에서 붙인 사진. 빈 파일 칸이 있는 첫 카드에 넣고, 사진 줄을 보여 붙은 사진을 확인하게 한다
+   */
+  const handleResult = (
+    result,
+    afterSn,
+    sentKeys = [],
+    attachedByKey = {},
+    photo = null,
+  ) => {
     if (!result) return;
     const { aiCnvrsRoomSn, intent } = result;
     if (sentKeys.length > 0 && result.actions.length === 0) {
@@ -508,12 +594,13 @@ export default function AiChatScreen({
     }
     /** 확인 카드 묶음: ACTION 판정, 또는 검색 답변 끝(요약 글 메시지 뒤 자리) */
     if (result.actions.length > 0) {
-      setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+      setFallback(resetFallback(aiCnvrsRoomSn));
       /** 보낸 카드와 같은 도구면 붙인 파일(분석한 사진)을 이어 붙임: 같은 도구 카드끼리 순서대로 */
       const sentCards = actions.actionCards.filter((item) =>
         sentKeys.includes(item.key),
       );
       const group = nextCardKey;
+      let photoLeft = photo;
       const paramsList = result.actions.map((card, index) => {
         const sameTool = result.actions
           .slice(0, index)
@@ -521,19 +608,29 @@ export default function AiChatScreen({
         const sentCard = sentCards.filter(
           (item) => item.card.tool === card.tool,
         )[sameTool];
+        const photoTargets = photoLeft ? emptyFileFields(card) : [];
+        const photoFiles = Object.fromEntries(
+          photoTargets.map((field) => [field, photoLeft]),
+        );
+        if (photoTargets.length > 0) photoLeft = null;
+        const sentFiles = sentCard
+          ? { ...actions.filesOf(sentCard.key), ...attachedByKey[sentCard.key] }
+          : {};
         return {
           key: nextCardKey++,
+          aiCnvrsRoomSn,
           group,
           agentToken: result.pending?.agentToken ?? null,
           card,
           afterSn,
           anchorSn: result.message?.aiCnvrsMsgSn ?? null,
           ...(sentCard && {
-            files: {
-              ...actions.filesOf(sentCard.key),
-              ...attachedByKey[sentCard.key],
-            },
+            files: sentFiles,
             photoFields: actions.photoFieldsOf(sentCard.key),
+          }),
+          ...(photoTargets.length > 0 && {
+            files: { ...sentFiles, ...photoFiles },
+            photoFields: fileFields(card),
           }),
         };
       });
@@ -544,14 +641,19 @@ export default function AiChatScreen({
     if (intent?.kind === 'ROUTE') {
       const nextRoute = toRoute(intent);
       if (nextRoute) {
-        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting' });
-        setFallbackCount(resetFallbackCount(aiCnvrsRoomSn));
+        const msgSn = result.message?.aiCnvrsMsgSn ?? null;
+        /** 숨겼다가 나중에(다음 메시지·방 다시 열기) 보일 때 글자를 다시 펼치지 않게 */
+        if (msgSn != null) markRevealed(messageTypingKey(msgSn));
+        setRoute({ ...nextRoute, id: Date.now(), status: 'waiting', msgSn });
+        setFallback(resetFallback(aiCnvrsRoomSn));
       } else {
         setNotice('fallback');
       }
     }
     if (intent?.kind === 'FALLBACK') {
-      setFallbackCount(increaseFallbackCount(aiCnvrsRoomSn));
+      setFallback(
+        increaseFallback(aiCnvrsRoomSn, result.message?.aiCnvrsMsgSn),
+      );
     }
     if (intent?.kind === 'RECEIPT') setNotice('receipt');
   };
@@ -603,6 +705,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     resetImage();
     const afterSn = lastServerSn(conversation?.messages ?? []);
     setPendingAfterSn(afterSn);
@@ -652,6 +755,20 @@ export default function AiChatScreen({
   };
 
   /**
+   * 사진 턴 AGENT: image-intent가 사진 턴을 저장한 방에 /messages를 글 없이 불러(마지막 내 메시지에 답) 답·카드를 받는다
+   * - 받은 카드의 빈 사진 칸에 붙인 사진을 넣는다(ai docs/api/chat.md image-intent AGENT)
+   */
+  const handleImageAgent = async (target) => {
+    const sending = actions.pendingActions(latestCardKey);
+    actions.discardAgents();
+    const result = await answer.start({
+      aiCnvrsRoomSn: target.aiCnvrsRoomSn,
+      actions: sending.actions,
+    });
+    handleResult(result, target.beforeSn, sending.keys, {}, target.file);
+  };
+
+  /**
    * 판단한 종류의 흐름으로: 진료 영수증은 영수증 분석(1마리면 자동 선택)이 이어 받음
    * - 반려동물: 글에 이름이 나온 아이가 하나뿐이면 그 아이, 아니면 칩·한 마리 기준
    */
@@ -694,6 +811,24 @@ export default function AiChatScreen({
       });
       return;
     }
+    if (kind === IMAGE_KIND.AGENT) {
+      setImage(null);
+      handleImageAgent(target);
+      return;
+    }
+    if (kind === IMAGE_KIND.EXPENSE_RECEIPT) {
+      updateImage(target.id, {
+        status: EXPENSE_ANALYZING,
+        isChosen: target.isChosen ?? false,
+      });
+      expenseReceipt.start({
+        file: target.file,
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn,
+        afterMsgSn: target.beforeSn,
+        petSn: (namedPet ?? autoPet)?.petSn ?? null,
+      });
+      return;
+    }
     if (kind === IMAGE_KIND.CHARACTER) {
       updateImage(target.id, {
         status: 'character',
@@ -703,7 +838,7 @@ export default function AiChatScreen({
       return;
     }
     updateImage(target.id, {
-      status: kind === IMAGE_KIND.EXPENSE_RECEIPT ? 'expense' : 'asking',
+      status: 'asking',
       /** 칩으로 고른 종류는 서버 안내 글이 없어 말풍선이 안내 */
       isChosen: target.isChosen ?? false,
     });
@@ -729,6 +864,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     imageIdRef.current += 1;
     const previewUrl = URL.createObjectURL(file);
     previewUrlsRef.current.push(previewUrl);
@@ -779,7 +915,12 @@ export default function AiChatScreen({
           }
           setFirstMessage(null);
           setSelectedRoomSn(aiCnvrsRoomSn);
-          updateImage(target.id, { aiCnvrsRoomSn });
+          /** 사진 종류를 알아들음: 매칭 성공으로 보고 연속 실패 횟수 초기화(사람 결정 2026-11-30) */
+          setFallback(resetFallback(aiCnvrsRoomSn));
+          const replySn =
+            messages.findLast((message) => message.roleCd !== AI_ROLE.USER)
+              ?.aiCnvrsMsgSn ?? null;
+          updateImage(target.id, { aiCnvrsRoomSn, replySn });
           goImageKind({ ...target, aiCnvrsRoomSn }, kind);
         },
         onError: (error) => {
@@ -827,7 +968,7 @@ export default function AiChatScreen({
   useEffect(() => {
     if (answer.status !== 'done') return;
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- 답변 완료 시점에 맞춘 초기화 */
-    setFallbackCount(resetFallbackCount(answer.aiCnvrsRoomSn));
+    setFallback(resetFallback(answer.aiCnvrsRoomSn));
   }, [answer.status, answer.aiCnvrsRoomSn]);
 
   /** 유예 종료 후 본창 이동 */
@@ -860,14 +1001,38 @@ export default function AiChatScreen({
     if (aiCnvrsRoomSn === selectedRoomSn) handleOpenRoomDeleted();
   };
 
+  /**
+   * 방을 열면(새로고침 뒤 다시 고름·방 이동) 그 방 상세를 받은 뒤 한 번 서버가 준 처리 전 카드(pendingActions)를 되살린다
+   * - 방 상세는 방 번호별 캐시라 받은 상세는 지금 방의 것
+   */
+  const restoredRoomRef = useRef(null);
+  useEffect(() => {
+    if (selectedRoomSn === null) {
+      restoredRoomRef.current = null;
+      return;
+    }
+    /** 같은 방을 다시 골라도(카드를 비웠으니) 다시 되살린다 */
+    const openKey = `${selectedRoomSn}:${roomOpenCount}`;
+    if (!conversation || restoredRoomRef.current === openKey) return;
+    restoredRoomRef.current = openKey;
+    actions.restore(
+      selectedRoomSn,
+      conversation.messages,
+      conversation.pendingActions,
+      () => nextCardKey++,
+    );
+    /* eslint-disable-next-line react-hooks/exhaustive-deps -- 방 상세를 처음 받은 시점에 한 번만 */
+  }, [selectedRoomSn, conversation, roomOpenCount]);
+
   const handleSelectRoom = (aiCnvrsRoomSn) => {
+    setRoomOpenCount((count) => count + 1);
     answer.reset();
     setRoute(null);
     setNotice(null);
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(aiCnvrsRoomSn);
-    setFallbackCount(getFallbackCount(aiCnvrsRoomSn));
+    setFallback(getFallback(aiCnvrsRoomSn));
     setIsDrawerOpen(false);
   };
 
@@ -879,7 +1044,7 @@ export default function AiChatScreen({
     resetCards();
     setFirstMessage(null);
     setSelectedRoomSn(null);
-    setFallbackCount(0);
+    setFallback(NO_FALLBACK);
   };
 
   const handleNewChat = () => {
@@ -1043,6 +1208,7 @@ export default function AiChatScreen({
                   ...(conversation?.messages ?? []).filter(
                     (message) =>
                       !answer.hiddenMsgSns.includes(message.aiCnvrsMsgSn) &&
+                      message.aiCnvrsMsgSn !== route?.msgSn &&
                       !isReceiptSaved(receipt.receipt, message) &&
                       !isCheckupPdfShown(checkupPdf.pdf, message),
                   ),
@@ -1056,7 +1222,8 @@ export default function AiChatScreen({
                       ]
                     : []),
                 ]}
-                fallbackCount={fallbackCount}
+                fallbackCount={fallback.count}
+                fallbackMsgSn={fallback.msgSn}
                 actionCards={actions.actionCards}
                 latestGroupKey={latestGroupKey}
                 onRegenerate={(message) =>
@@ -1100,7 +1267,7 @@ export default function AiChatScreen({
                     avatarPet={avatarPet}
                   />
                 )}
-                {image && (
+                {image && !isImageReplyWaiting && (
                   <ImageIntentBubble
                     image={image}
                     pets={pets ?? []}
@@ -1136,6 +1303,30 @@ export default function AiChatScreen({
                     onRetry={handleRetryReceipt}
                     onManualInput={handleManualCheckup}
                   />
+                )}
+                {expenseReceipt.isBusy && !isImageReplyWaiting && (
+                  <div className="flex min-w-0 items-start gap-3">
+                    <AiAvatar pet={avatarPet} />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                      <p
+                        role="status"
+                        className="max-w-[592px] rounded-[4px_18px_18px_18px] border border-line bg-white px-4 py-3 text-[15px] leading-relaxed text-ink"
+                      >
+                        <AnalyzingStatus>
+                          영수증을 분석하고 있어요
+                        </AnalyzingStatus>
+                      </p>
+                      {expenseReceipt.status === 'analyzing' && (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md border border-line bg-white px-3 text-base font-semibold text-ink hover:bg-surface-2"
+                          onClick={expenseReceipt.cancel}
+                        >
+                          취소
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
                 {receiptLine?.isFailed && (
                   <div
@@ -1185,6 +1376,8 @@ export default function AiChatScreen({
                     onDone={(saved) => {
                       addCheckupCard({
                         ...saved,
+                        aiCnvrsRoomSn:
+                          saved?.aiCnvrsRoomSn ?? checkupDraft.aiCnvrsRoomSn,
                         afterMsgSn: checkupDraft.afterMsgSn,
                       });
                       setCheckupDraft(null);
@@ -1233,6 +1426,7 @@ export default function AiChatScreen({
             isDisabled={
               isAnswering ||
               receipt.isBusy ||
+              expenseReceipt.isBusy ||
               checkupPdf.isBusy ||
               lesion.isBusy ||
               judgeImage.isPending ||

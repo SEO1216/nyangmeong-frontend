@@ -1,11 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { healthKeys } from '@/features/health/queries';
 import {
   analyzeChatLabPdf,
   analyzeEye,
   analyzeSkin,
-  createChatCheckup,
-  findChatNearSchedule,
   getChatCheckups,
   getChatObservationItems,
   getChatBreeds,
@@ -16,6 +13,7 @@ import {
   getChatShopItems,
   saveChatEquippedImage,
   analyzeChatReceipt,
+  analyzeChatExpenseReceipt,
   deleteConversation,
   executeAction,
   getChatReceiptResult,
@@ -25,6 +23,7 @@ import {
   recognizeCheckupReceipt,
   saveActionResult,
   saveCheckupCard,
+  saveExpenseCard,
   saveLesionCard,
   saveReceiptCard,
   saveReceiptResult,
@@ -35,7 +34,6 @@ export const aiKeys = {
   list: (petSn) => ['ai', 'conversations', 'list', petSn],
   detail: (aiCnvrsRoomSn) => ['ai', 'conversations', 'detail', aiCnvrsRoomSn],
   receipt: (recptSn, petSn) => ['ai', 'receipts', recptSn, petSn],
-  checkups: ['ai', 'checkups'],
   checkupList: (petSn) => ['ai', 'checkups', petSn],
   observationItemList: (petSn) => ['ai', 'observation-items', petSn],
   /** 반려동물 쓰기 확인 카드의 이름 조회: 카드 실행이 성공하면 모두 다시 읽는다 */
@@ -222,6 +220,11 @@ export const useRecognizeCheckupReceipt = () =>
   useMutation({ mutationFn: recognizeCheckupReceipt });
 
 /** 첨부 사진+글의 의도 판단: 사진 턴이 저장된 대화 목록·상세 갱신 */
+/**
+ * 첨부 사진 의도 판단
+ * - 저장된 사진 턴이 대화 상세에 들어온 뒤에 끝낸다(추가-2): 화면만의 사진·글이 저장 메시지로 바로 이어져 사이에 사라지지 않는다
+ * - 새 방은 아직 조회한 적이 없어 무효화로는 받지 않으므로 직접 받는다. 받기 실패는 판단 성공 그대로(나중에 다시 받음)
+ */
 export const useJudgeImageIntent = () => {
   const queryClient = useQueryClient();
 
@@ -229,9 +232,13 @@ export const useJudgeImageIntent = () => {
     mutationFn: judgeImageIntent,
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
-      queryClient.invalidateQueries({
-        queryKey: aiKeys.detail(aiCnvrsRoomSn),
-      });
+      return queryClient
+        .fetchQuery({
+          queryKey: aiKeys.detail(aiCnvrsRoomSn),
+          queryFn: () => getConversation(aiCnvrsRoomSn),
+          staleTime: 0,
+        })
+        .catch(() => {});
     },
   });
 };
@@ -239,6 +246,10 @@ export const useJudgeImageIntent = () => {
 /** 대화창 영수증 분석 */
 export const useAnalyzeChatReceipt = () =>
   useMutation({ mutationFn: analyzeChatReceipt });
+
+/** 대화창 가계부 영수증 분석 */
+export const useAnalyzeChatExpenseReceipt = () =>
+  useMutation({ mutationFn: analyzeChatExpenseReceipt });
 
 /** 대화창 검사결과지 PDF 분석 */
 export const useAnalyzeChatLabPdf = () =>
@@ -261,25 +272,6 @@ export const useSaveLesionCard = () => {
       return queryClient.invalidateQueries({
         queryKey: aiKeys.detail(aiCnvrsRoomSn),
       });
-    },
-  });
-};
-
-/** 대화창 검진기록 만들기: 가까운 예정 병원 일정 */
-export const useFindChatNearSchedule = () =>
-  useMutation({ mutationFn: findChatNearSchedule });
-
-/** 대화창 검진기록 만들기: 건강기록 검진·일정·케어리스트 캐시 갱신 */
-export const useCreateChatCheckup = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: createChatCheckup,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: healthKeys.checkups });
-      queryClient.invalidateQueries({ queryKey: healthKeys.schedules });
-      queryClient.invalidateQueries({ queryKey: healthKeys.careItems });
-      queryClient.invalidateQueries({ queryKey: aiKeys.checkups });
     },
   });
 };
@@ -308,6 +300,21 @@ export const useSaveReceiptResult = () => {
     onSuccess: ({ aiCnvrsRoomSn }) => {
       queryClient.invalidateQueries({ queryKey: aiKeys.lists });
       queryClient.invalidateQueries({
+        queryKey: aiKeys.detail(aiCnvrsRoomSn),
+      });
+    },
+  });
+};
+
+/** 대화창 가계부 영수증 지출 카드(expense-card): 요약 메시지가 붙은 대화 목록·상세 갱신 */
+export const useSaveExpenseCard = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: saveExpenseCard,
+    onSuccess: ({ aiCnvrsRoomSn }) => {
+      queryClient.invalidateQueries({ queryKey: aiKeys.lists });
+      return queryClient.invalidateQueries({
         queryKey: aiKeys.detail(aiCnvrsRoomSn),
       });
     },
