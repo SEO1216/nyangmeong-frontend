@@ -16,7 +16,7 @@ import {
   missingFields,
   resultInput,
 } from './actionForm';
-import { readPendingCards, writePendingCards } from './pendingCards';
+import { AI_ROLE } from '../shared/aiCodes';
 
 /** 결과 저장 status(ActionResultRequest) */
 export const ACTION_STATUS = {
@@ -74,7 +74,7 @@ const STATUS_BY_RESULT = {
 };
 
 /**
- * 확인 카드(ACTION) 목록: 서버에 저장되지 않아 새로고침하면 사라진다(등록 카드와 같다)
+ * 확인 카드(ACTION) 목록: 처리 전 카드(가장 최근 묶음)는 서버가 저장해 방을 다시 열면 되살린다
  * - 카드는 칸 이름·값으로 보이고 [확인]·[취소] 버튼이 있다(사람 결정 2026-11-24). 말로 하는 확인(done.execute)·취소(카드 버림)도 그대로
  * - 항목: { key, card, input, afterSn, anchorSn, status, isBusy, fieldErrors, formError, unsaved, resultText, resultMsgSn }
  * - status: 'pending' | 'done' | 'cancelled' | 'failed' | 'dropped'(취소 말·다른 말로 버림)
@@ -87,11 +87,9 @@ const STATUS_BY_RESULT = {
  * onAgentReady({ aiCnvrsRoomSn, agentToken, results, afterSn }): results는 카드 순서 [{ tool, status, errors?, data? }]
  * - 모두 취소면 부르지 않는다. 카드를 버리거나(drop) 새 메시지를 보내면(discardAgents) 그 토큰은 버린다
  *
- * 처리 전 카드 보관(pendingCards.js, 사람 결정 2026-11-30): 카드마다 받은 방 번호(aiCnvrsRoomSn)를 두고,
- * 카드 목록이 바뀌면 그 방의 처리 전 카드로 덮어쓴다. reset은 화면 상태만 비우고 보관은 그대로, 방을 열면 restore
- * - mbrSn: 보관 키의 회원 번호(같은 탭 다른 계정에 안 보이게). 없으면 보관하지 않는다
+ * 처리 전 카드 되살리기: 서버가 대화 상세 pendingActions로 준다(FN-AIM-012-16). 방을 열면 restore
  */
-export function useActionCards({ onAgentReady, mbrSn } = {}) {
+export function useActionCards({ onAgentReady } = {}) {
   const [actionCards, setActionCards] = useState([]);
   const executeAction = useExecuteAction();
   const saveActionResult = useSaveActionResult();
@@ -166,7 +164,7 @@ export function useActionCards({ onAgentReady, mbrSn } = {}) {
     photoFields,
   }) => ({
     key,
-    /** 카드를 받은 방: 처리 전 카드 보관 키 */
+    /** 카드를 받은 방: 되살리기에서 이번 화면 카드가 있는지 본다 */
     aiCnvrsRoomSn,
     group,
     agentToken,
@@ -500,77 +498,42 @@ export function useActionCards({ onAgentReady, mbrSn } = {}) {
   };
 
   /**
-   * 카드 목록이 바뀌면 목록에 있는 방마다 그 방 가장 최근 묶음의 처리 전 카드(실행·결과 저장 중이 아닌 것)를 보관, 0장이면 지운다
-   * - 화면처럼 가장 최근 묶음만: 앞 턴 카드·말로 보내 새 카드로 바뀐 카드는 status가 pending이어도 버튼이 없어 싣지 않는다
-   * - 확인 말로 바로 실행하면 최근 묶음이 실행 카드(isAuto)라 보관이 지워진다
-   */
-  useEffect(() => {
-    const rooms = new Set(
-      actionCards
-        .map((item) => item.aiCnvrsRoomSn)
-        .filter((roomSn) => roomSn != null),
-    );
-    rooms.forEach((roomSn) => {
-      const roomItems = actionCards.filter(
-        (item) => item.aiCnvrsRoomSn === roomSn,
-      );
-      const latestGroup = roomItems.at(-1)?.group;
-      writePendingCards(
-        mbrSn,
-        roomSn,
-        roomItems.filter(
-          (item) =>
-            item.group === latestGroup &&
-            item.status === 'pending' &&
-            !item.isBusy &&
-            !item.isAuto &&
-            !item.unsaved,
-        ),
-      );
-    });
-  }, [actionCards, mbrSn]);
-
-  /**
-   * 방을 열 때 보관한 처리 전 카드 되살리기(새로고침·방 이동 뒤)
-   * - messages: 그 방 메시지 목록. 카드가 붙을 메시지(anchorSn, 없으면 afterSn)가 없으면 버린다(0·음수는 그대로)
-   * - nextKey: 새 카드 번호를 주는 함수(번호는 화면이 매긴다). 묶음은 첫 카드 번호로 다시 묶는다
-   * - 사진 칸은 붙인 파일을 보관하지 않아 모두 빈 사진 줄로, 이어 가기 토큰이 없어 agent-continue는 부르지 않는다
+   * 방을 열 때 서버가 준 처리 전 카드 되살리기(대화 상세 pendingActions, FN-AIM-012-16)
+   * - pending: { aiCnvrsMsgSn, actions }. 카드는 그 AI 메시지 뒤, afterSn은 그 메시지를 부른 내 메시지 바로 앞 번호
+   * - 그 AI 메시지가 목록에 없으면 되살리지 않는다
+   * - 값은 서버가 저장한 카드 값: 새로고침 전에 카드에서 고친 값은 되돌아간다(사람 결정 2026-12-01)
+   * - nextKey: 새 카드 번호를 주는 함수(번호는 화면이 매긴다). 묶음은 첫 카드 번호
+   * - 사진 칸은 붙인 파일이 없어 빈 사진 줄로, 이어 가기 토큰이 없어 agent-continue는 부르지 않는다
    * - 이미 그 방 카드가 목록에 있으면(이번 화면에서 받은 카드) 되살리지 않는다
    */
-  const restore = (aiCnvrsRoomSn, messages, nextKey) => {
+  const restore = (aiCnvrsRoomSn, messages, pending, nextKey) => {
+    const cards = pending?.actions ?? [];
+    if (cards.length === 0) return;
     if (actionCards.some((item) => item.aiCnvrsRoomSn === aiCnvrsRoomSn)) {
       return;
     }
-    const messageSns = new Set(
-      (messages ?? []).map((message) => message.aiCnvrsMsgSn),
+    const list = messages ?? [];
+    const anchorIndex = list.findIndex(
+      (message) => message.aiCnvrsMsgSn === pending.aiCnvrsMsgSn,
     );
-    const isPlaced = (sn) => sn == null || sn <= 0 || messageSns.has(sn);
-    const stored = readPendingCards(mbrSn, aiCnvrsRoomSn).filter(
-      (saved) =>
-        saved?.card &&
-        (saved.anchorSn != null && saved.anchorSn > 0
-          ? isPlaced(saved.anchorSn)
-          : isPlaced(saved.afterSn)),
+    if (anchorIndex < 0) return;
+    const userIndex = list.findLastIndex(
+      (message, index) =>
+        index < anchorIndex && message.roleCd === AI_ROLE.USER,
     );
-    if (stored.length === 0) return;
-    const groups = new Map();
-    const items = stored.map((saved) => {
+    const afterSn = userIndex > 0 ? list[userIndex - 1].aiCnvrsMsgSn : 0;
+    let group = null;
+    const items = cards.map((card) => {
       const key = nextKey();
-      if (!groups.has(saved.group)) groups.set(saved.group, key);
-      const item = toItem({
+      group ??= key;
+      return toItem({
         key,
         aiCnvrsRoomSn,
-        group: groups.get(saved.group),
-        card: saved.card,
-        afterSn: saved.afterSn,
-        anchorSn: saved.anchorSn ?? null,
-        photoFields: fileFields(saved.card),
+        group,
+        card,
+        afterSn,
+        anchorSn: pending.aiCnvrsMsgSn,
       });
-      return {
-        ...item,
-        input: saved.input ?? item.input,
-        generated: saved.generated ?? null,
-      };
     });
     setActionCards((prev) => [...prev, ...items]);
   };

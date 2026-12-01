@@ -49,7 +49,6 @@ import {
 } from '@/features/ai/queries';
 import { readLastPetSn } from '@/utils/lastPetSn';
 import { useActionCards } from '@/features/ai/chat/useActionCards';
-import { clearPendingCards } from '@/features/ai/chat/pendingCards';
 import useAnswerStream from '@/features/ai/chat/useAnswerStream';
 import useChatReceipt from '@/features/ai/chat/useChatReceipt';
 import useChatCheckupPdf from '@/features/ai/chat/useChatCheckupPdf';
@@ -227,7 +226,6 @@ export default function AiChatScreen({
   /** 카드 묶음이 다 끝나면 에이전트 이어 가기(done.pending), 함수는 아래에서 정의 */
   const actions = useActionCards({
     onAgentReady: (params) => handleAgentReady(params),
-    mbrSn: member?.mbrSn,
   });
   /** 영수증 저장 카드를 받은 방: onSaved 바로 뒤 onCard라 화면 상태(selectedRoomSn)보다 먼저 안다 */
   const receiptRoomRef = useRef(null);
@@ -905,12 +903,11 @@ export default function AiChatScreen({
 
   /** 사이드바에서 지운 방이 지금 연 방일 때만 화면을 비움 */
   const handleRoomDeleted = (aiCnvrsRoomSn) => {
-    clearPendingCards(member?.mbrSn, aiCnvrsRoomSn);
     if (aiCnvrsRoomSn === selectedRoomSn) handleOpenRoomDeleted();
   };
 
   /**
-   * 방을 열면(새로고침 뒤 다시 고름·방 이동) 그 방 메시지를 받은 뒤 한 번 보관한 처리 전 카드를 되살린다
+   * 방을 열면(새로고침 뒤 다시 고름·방 이동) 그 방 상세를 받은 뒤 한 번 서버가 준 처리 전 카드(pendingActions)를 되살린다
    * - 방 상세는 방 번호별 캐시라 받은 상세는 지금 방의 것
    */
   const restoredRoomRef = useRef(null);
@@ -923,7 +920,12 @@ export default function AiChatScreen({
     const openKey = `${selectedRoomSn}:${roomOpenCount}`;
     if (!conversation || restoredRoomRef.current === openKey) return;
     restoredRoomRef.current = openKey;
-    actions.restore(selectedRoomSn, conversation.messages, () => nextCardKey++);
+    actions.restore(
+      selectedRoomSn,
+      conversation.messages,
+      conversation.pendingActions,
+      () => nextCardKey++,
+    );
     /* eslint-disable-next-line react-hooks/exhaustive-deps -- 방 상세를 처음 받은 시점에 한 번만 */
   }, [selectedRoomSn, conversation, roomOpenCount]);
 
