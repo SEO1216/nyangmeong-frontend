@@ -316,11 +316,65 @@ export const isValueList = (param) =>
  * 서버가 만드는 칸(generated: uuid, 예: 구매 중복 방지 키 idmptDmndId): 카드 하나에 한 번 만든다
  * - Java 요청에만 싣고 결과 저장·다음 메시지 input에는 싣지 않는다(useActionCards)
  */
-export const generatedInput = (card) =>
-  Object.fromEntries(
+export const generatedInput = (card, input = {}) => ({
+  ...Object.fromEntries(
     Object.entries(card.params)
       .filter(([, param]) => param.generated === 'uuid')
       .map(([field]) => [field, crypto.randomUUID()]),
+  ),
+  ...generatedLineInput(card, input),
+});
+
+/**
+ * 목록 칸 줄 안의 서버가 만드는 칸(예: 지출 등록 lines[n].idmptDmndId): 줄마다 하나씩(추가-1)
+ * - { lines: [{ idmptDmndId }, …] }처럼 줄 순서대로, 줄 안 generated 칸이 없는 목록 칸은 뺀다
+ */
+const generatedLineInput = (card, input) =>
+  Object.fromEntries(
+    Object.entries(card.params)
+      .filter(([field, param]) => {
+        if (param.type !== 'array' || !Array.isArray(input[field])) {
+          return false;
+        }
+        return Object.values(param.items ?? {}).some(
+          (item) => item?.generated === 'uuid',
+        );
+      })
+      .map(([field, param]) => {
+        const lineFields = Object.entries(param.items)
+          .filter(([, item]) => item?.generated === 'uuid')
+          .map(([lineField]) => lineField);
+        return [
+          field,
+          input[field].map(() =>
+            Object.fromEntries(
+              lineFields.map((lineField) => [lineField, crypto.randomUUID()]),
+            ),
+          ),
+        ];
+      }),
+  );
+
+/**
+ * Java 요청 input에 서버가 만드는 칸 값을 합친다: 맨 위 칸은 그대로, 목록 칸은 줄마다 그 줄 값을 더한다(추가-1)
+ * - 줄이 늘어 값이 모자라면 그 줄은 새로 만든다
+ */
+export const withGenerated = (card, input, generated) =>
+  Object.fromEntries(
+    Object.entries({ ...input, ...generated }).map(([field, value]) => {
+      const lines = input[field];
+      if (!Array.isArray(generated[field])) return [field, value];
+      /** 목록 칸이 비었으면 줄 값만 보내지 않는다 */
+      if (!Array.isArray(lines)) return [field, lines];
+      const fresh = generatedLineInput(card, { [field]: lines })[field] ?? [];
+      return [
+        field,
+        lines.map((line, index) => ({
+          ...line,
+          ...(value[index] ?? fresh[index]),
+        })),
+      ];
+    }),
   );
 
 /**

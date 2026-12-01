@@ -190,12 +190,14 @@ export const saveActionResult = ({
 const OCR_SOURCE_HEALTH = 'AIMC0026';
 /** AI 대화창에서 연 영수증 분석의 요청 출처 */
 const OCR_SOURCE_CHAT = 'AIMC0031';
+/** 가계부 영수증 분석의 요청 출처(대화창 가계부 영수증도 같음, ai docs/api/chat.md expense-card) */
+const OCR_SOURCE_EXPENSE = 'AIMC0027';
 
-/** 영수증 분석 (POST /ai/receipts, multipart): 응답 { recptSn, ocr }에 고른 반려동물 추가 */
+/** 영수증 분석 (POST /ai/receipts, multipart): 응답 { recptSn, ocr }에 고른 반려동물 추가(가계부 영수증은 반려동물 없음) */
 const analyzeReceipt = async ({ file, petSn, ocrRqstSrcCd, signal }) => {
   const form = new FormData();
   form.append('file', file);
-  form.append('petSn', petSn);
+  if (petSn != null) form.append('petSn', petSn);
   form.append('ocrRqstSrcCd', ocrRqstSrcCd);
   const { recptSn, ocr } = await aiApi.post('/receipts', form, { signal });
   return { recptSn, petSn, ocr };
@@ -208,6 +210,10 @@ export const recognizeCheckupReceipt = ({ file, petSn, signal }) =>
 /** 대화창 영수증 분석: 함께 보낸 글은 보내지 않는다(FN-AIM-013-02) */
 export const analyzeChatReceipt = ({ file, petSn, signal }) =>
   analyzeReceipt({ file, petSn, ocrRqstSrcCd: OCR_SOURCE_CHAT, signal });
+
+/** 대화창 가계부 영수증 분석: 반려동물 없이(petSn은 expense-card에만) */
+export const analyzeChatExpenseReceipt = ({ file, signal }) =>
+  analyzeReceipt({ file, ocrRqstSrcCd: OCR_SOURCE_EXPENSE, signal });
 
 /**
  * 대화창 영수증 결과 이력 저장 (POST /ai/conversations/{aiCnvrsRoomSn}/receipt-result)
@@ -241,13 +247,49 @@ export const saveReceiptResult = async ({
  * - 분석 응답(recptSn·ocr)을 그대로, petSn은 분석 때 고른 반려동물(구역 없는 영수증의 줄 반려동물)
  * - 응답: { aiCnvrsRoomSn, messages, action, noCardReason }. 카드를 못 만들면 action null, noCardReason NEEDS_FORM·NO_TOOL
  */
-export const saveReceiptCard = async ({ aiCnvrsRoomSn, recptSn, petSn, ocr }) => {
+export const saveReceiptCard = async ({
+  aiCnvrsRoomSn,
+  recptSn,
+  petSn,
+  ocr,
+}) => {
   touchConversation(aiCnvrsRoomSn);
   const { messages, action, noCardReason } = await aiApi.post(
     `/conversations/${aiCnvrsRoomSn}/receipt-card`,
     { result: 'RECOGNIZED', recptSn, petSn, ocr },
   );
   return { aiCnvrsRoomSn, messages, action, noCardReason };
+};
+
+/**
+ * 대화창 가계부 영수증 지출 카드 (POST /ai/conversations/{aiCnvrsRoomSn}/expense-card, ai 저장소 docs/api/chat.md)
+ * - result: RECOGNIZED·FAILED·ERROR·CANCELED. recptSn·ocr는 RECOGNIZED일 때만(분석 응답 그대로)
+ * - petSn: 사진 턴에서 정한 반려동물(없으면 공용 지출)
+ * - 방과 사진 메시지는 image-intent가 이미 저장했으므로 함께 보낸 글(cnvrsCn)은 보내지 않는다
+ * - 응답: { aiCnvrsRoomSn, messages, action(지출 등록 확인 카드 draft_expense) | null, noCardReason('NO_TOOL') | null }
+ */
+export const saveExpenseCard = async ({
+  aiCnvrsRoomSn,
+  result,
+  recptSn,
+  petSn,
+  ocr,
+}) => {
+  touchConversation(aiCnvrsRoomSn);
+  const body =
+    result === 'RECOGNIZED'
+      ? { result, recptSn, ocr, ...(petSn != null && { petSn }) }
+      : { result, ...(petSn != null && { petSn }) };
+  const { messages, action, noCardReason } = await aiApi.post(
+    `/conversations/${aiCnvrsRoomSn}/expense-card`,
+    body,
+  );
+  return {
+    aiCnvrsRoomSn,
+    messages,
+    action: action ?? null,
+    noCardReason: noCardReason ?? null,
+  };
 };
 
 /**
@@ -414,6 +456,8 @@ export const IMAGE_KIND = {
   SKIN: 'SKIN',
   /** 반려동물 눈 문제 사진: 눈 분석으로(2026-11-24) */
   EYE: 'EYE',
+  /** 글이 사진 용도 밖의 앱 일을 말함: 같은 방 /messages를 글 없이 불러 답·카드를 받는다(2026-11-27) */
+  AGENT: 'AGENT',
 };
 
 /**

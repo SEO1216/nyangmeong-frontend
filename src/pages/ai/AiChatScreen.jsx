@@ -53,7 +53,10 @@ import useAnswerStream from '@/features/ai/chat/useAnswerStream';
 import useChatReceipt from '@/features/ai/chat/useChatReceipt';
 import useChatCheckupPdf from '@/features/ai/chat/useChatCheckupPdf';
 import useChatLesion, { LESION_KIND } from '@/features/ai/chat/useChatLesion';
-import { attachFile } from '@/features/ai/chat/actionForm';
+import useChatExpenseReceipt from '@/features/ai/chat/useChatExpenseReceipt';
+import AiAvatar from '@/features/ai/chat/AiAvatar';
+import AnalyzingStatus from '@/components/AnalyzingStatus';
+import { attachFile, fileFields } from '@/features/ai/chat/actionForm';
 import { isPdfFile } from '@/utils/chatAttachment';
 import RouteGuideBubble from '@/features/ai/chat/RouteGuideBubble';
 import WelcomeMessage from '@/features/ai/chat/WelcomeMessage';
@@ -64,6 +67,18 @@ import { PATHS } from '@/routes/paths';
 /** 서버 메시지 중 가장 큰 번호(가짜 메시지는 음수) */
 const lastServerSn = (messages) =>
   Math.max(0, ...messages.map((message) => message.aiCnvrsMsgSn));
+
+/** 가계부 영수증을 분석하는 동안의 사진 말풍선 상태: 칩·버튼 없이 비워 두고 분석 표시는 화면이 그린다 */
+const EXPENSE_ANALYZING = 'expense-analyzing';
+
+/**
+ * 사진 턴 AGENT: 받은 카드의 빈 파일 칸에 붙인 사진을 넣을 칸(빈 칸이 있는 첫 카드만)
+ * - 필수가 아닌 사진 칸(프로필 사진 수정 등)도 넣는다
+ */
+const emptyFileFields = (card) =>
+  fileFields(card).filter(
+    (field) => card.input?.[field] == null || card.input[field] === '',
+  );
 
 /** 이 창에서 받은 확인 카드의 화면 키 */
 let nextCardKey = 1;
@@ -257,6 +272,32 @@ export default function AiChatScreen({
           anchorSn,
         },
       ]),
+  });
+  /**
+   * 가계부 영수증 분석(EXPENSE_RECEIPT): expense-card 요약은 저장 메시지로, 지출 등록 카드는 그 요약 뒤
+   * - 카드를 못 만들거나(NO_TOOL) 결과 저장이 실패하면 사진 말풍선이 [가계부 열기]를 보인다
+   */
+  const expenseReceipt = useChatExpenseReceipt({
+    onSaved: ({ aiCnvrsRoomSn }) => {
+      setFirstMessage(null);
+      setSelectedRoomSn(aiCnvrsRoomSn);
+    },
+    onCard: ({ aiCnvrsRoomSn, action, afterMsgSn, anchorSn }) =>
+      actions.add([
+        {
+          key: nextCardKey++,
+          aiCnvrsRoomSn,
+          card: action,
+          afterSn: afterMsgSn,
+          anchorSn,
+        },
+      ]),
+    onNoCard: () =>
+      setImage((prev) =>
+        prev?.status === EXPENSE_ANALYZING
+          ? { ...prev, status: 'expense', isChosen: false }
+          : prev,
+      ),
   });
   /**
    * 영수증 인식 실패 [직접 입력]: 실패 말풍선 아래 검진기록 등록 확인 카드(추가-2)
@@ -499,6 +540,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     setCheckupDraft(null);
     resetImage();
   };
@@ -535,7 +577,16 @@ export default function AiChatScreen({
    * - sentKeys: 이번 요청에 실은 확인 카드 번호들, 카드 없이 답하면(취소 말 등) 그 카드를 모두 버림
    * - attachedByKey: 이번에 입력창으로 보내 카드에 붙인 사진 { 카드 번호: { 칸: File } }(상태 반영 전이라 따로 받음)
    */
-  const handleResult = (result, afterSn, sentKeys = [], attachedByKey = {}) => {
+  /**
+   * photo: 사진 턴 AGENT에서 붙인 사진. 빈 파일 칸이 있는 첫 카드에 넣고, 사진 줄을 보여 붙은 사진을 확인하게 한다
+   */
+  const handleResult = (
+    result,
+    afterSn,
+    sentKeys = [],
+    attachedByKey = {},
+    photo = null,
+  ) => {
     if (!result) return;
     const { aiCnvrsRoomSn, intent } = result;
     if (sentKeys.length > 0 && result.actions.length === 0) {
@@ -549,6 +600,7 @@ export default function AiChatScreen({
         sentKeys.includes(item.key),
       );
       const group = nextCardKey;
+      let photoLeft = photo;
       const paramsList = result.actions.map((card, index) => {
         const sameTool = result.actions
           .slice(0, index)
@@ -556,6 +608,14 @@ export default function AiChatScreen({
         const sentCard = sentCards.filter(
           (item) => item.card.tool === card.tool,
         )[sameTool];
+        const photoTargets = photoLeft ? emptyFileFields(card) : [];
+        const photoFiles = Object.fromEntries(
+          photoTargets.map((field) => [field, photoLeft]),
+        );
+        if (photoTargets.length > 0) photoLeft = null;
+        const sentFiles = sentCard
+          ? { ...actions.filesOf(sentCard.key), ...attachedByKey[sentCard.key] }
+          : {};
         return {
           key: nextCardKey++,
           aiCnvrsRoomSn,
@@ -565,11 +625,12 @@ export default function AiChatScreen({
           afterSn,
           anchorSn: result.message?.aiCnvrsMsgSn ?? null,
           ...(sentCard && {
-            files: {
-              ...actions.filesOf(sentCard.key),
-              ...attachedByKey[sentCard.key],
-            },
+            files: sentFiles,
             photoFields: actions.photoFieldsOf(sentCard.key),
+          }),
+          ...(photoTargets.length > 0 && {
+            files: { ...sentFiles, ...photoFiles },
+            photoFields: fileFields(card),
           }),
         };
       });
@@ -644,6 +705,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     resetImage();
     const afterSn = lastServerSn(conversation?.messages ?? []);
     setPendingAfterSn(afterSn);
@@ -693,6 +755,20 @@ export default function AiChatScreen({
   };
 
   /**
+   * 사진 턴 AGENT: image-intent가 사진 턴을 저장한 방에 /messages를 글 없이 불러(마지막 내 메시지에 답) 답·카드를 받는다
+   * - 받은 카드의 빈 사진 칸에 붙인 사진을 넣는다(ai docs/api/chat.md image-intent AGENT)
+   */
+  const handleImageAgent = async (target) => {
+    const sending = actions.pendingActions(latestCardKey);
+    actions.discardAgents();
+    const result = await answer.start({
+      aiCnvrsRoomSn: target.aiCnvrsRoomSn,
+      actions: sending.actions,
+    });
+    handleResult(result, target.beforeSn, sending.keys, {}, target.file);
+  };
+
+  /**
    * 판단한 종류의 흐름으로: 진료 영수증은 영수증 분석(1마리면 자동 선택)이 이어 받음
    * - 반려동물: 글에 이름이 나온 아이가 하나뿐이면 그 아이, 아니면 칩·한 마리 기준
    */
@@ -735,6 +811,24 @@ export default function AiChatScreen({
       });
       return;
     }
+    if (kind === IMAGE_KIND.AGENT) {
+      setImage(null);
+      handleImageAgent(target);
+      return;
+    }
+    if (kind === IMAGE_KIND.EXPENSE_RECEIPT) {
+      updateImage(target.id, {
+        status: EXPENSE_ANALYZING,
+        isChosen: target.isChosen ?? false,
+      });
+      expenseReceipt.start({
+        file: target.file,
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn,
+        afterMsgSn: target.beforeSn,
+        petSn: (namedPet ?? autoPet)?.petSn ?? null,
+      });
+      return;
+    }
     if (kind === IMAGE_KIND.CHARACTER) {
       updateImage(target.id, {
         status: 'character',
@@ -744,7 +838,7 @@ export default function AiChatScreen({
       return;
     }
     updateImage(target.id, {
-      status: kind === IMAGE_KIND.EXPENSE_RECEIPT ? 'expense' : 'asking',
+      status: 'asking',
       /** 칩으로 고른 종류는 서버 안내 글이 없어 말풍선이 안내 */
       isChosen: target.isChosen ?? false,
     });
@@ -770,6 +864,7 @@ export default function AiChatScreen({
     receipt.reset();
     checkupPdf.reset();
     lesion.reset();
+    expenseReceipt.reset();
     imageIdRef.current += 1;
     const previewUrl = URL.createObjectURL(file);
     previewUrlsRef.current.push(previewUrl);
@@ -1209,6 +1304,30 @@ export default function AiChatScreen({
                     onManualInput={handleManualCheckup}
                   />
                 )}
+                {expenseReceipt.isBusy && !isImageReplyWaiting && (
+                  <div className="flex min-w-0 items-start gap-3">
+                    <AiAvatar pet={avatarPet} />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                      <p
+                        role="status"
+                        className="max-w-[592px] rounded-[4px_18px_18px_18px] border border-line bg-white px-4 py-3 text-[15px] leading-relaxed text-ink"
+                      >
+                        <AnalyzingStatus>
+                          영수증을 분석하고 있어요
+                        </AnalyzingStatus>
+                      </p>
+                      {expenseReceipt.status === 'analyzing' && (
+                        <button
+                          type="button"
+                          className="h-8 rounded-md border border-line bg-white px-3 text-base font-semibold text-ink hover:bg-surface-2"
+                          onClick={expenseReceipt.cancel}
+                        >
+                          취소
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 {receiptLine?.isFailed && (
                   <div
                     role="alert"
@@ -1307,6 +1426,7 @@ export default function AiChatScreen({
             isDisabled={
               isAnswering ||
               receipt.isBusy ||
+              expenseReceipt.isBusy ||
               checkupPdf.isBusy ||
               lesion.isBusy ||
               judgeImage.isPending ||
