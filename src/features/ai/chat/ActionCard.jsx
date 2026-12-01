@@ -38,7 +38,7 @@ const calendarPath = (petSn, isCareItem) => {
  * 결과 줄: 저장한 요약 메시지와 같은 글, 등록 직후에는 그 아래 오른쪽에 케어 캘린더 바로가기
  * - 결과는 이 창에서 처리한 카드에만 있어(카드는 저장되지 않음) 처음 그릴 때가 곧 방금 받은 때: 글자를 펼치고, 다 펼친 뒤 바로가기
  */
-function ResultLine({
+export function ResultLine({
   status,
   text,
   hasCalendarLink,
@@ -73,6 +73,84 @@ function ResultLine({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * 카드 아래 상태 줄: 처리 중 · 카드에 안 보이는 칸 오류 · 결과 저장 실패 [다시 시도]
+ * - 한 박스 카드(ActionCardGroup)도 카드 블록마다 같이 쓴다
+ */
+export function CardStatusLines({ item, onRetrySave }) {
+  const { card, input, isBusy, fieldErrors } = item;
+  const shownFields = errorFieldsShown(card, input);
+  const errorLines = Object.entries(fieldErrors)
+    .filter(([field]) => !shownFields.includes(field))
+    .map(([field, message]) => `${actionFieldName(field)}: ${message}`);
+  if (item.formError) errorLines.push(item.formError);
+  return (
+    <>
+      {isBusy && (
+        <p role="status" className="text-sm leading-[22px] text-subtle">
+          {card.label ?? '요청'}을(를) 처리하고 있어요…
+        </p>
+      )}
+      {errorLines.length > 0 && (
+        <ul
+          role="alert"
+          className="flex flex-col gap-1 text-sm leading-[22px] text-danger"
+        >
+          {errorLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {item.unsaved && (
+        <p
+          role="alert"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[22px] text-danger"
+        >
+          결과를 저장하지 못했어요.
+          <button
+            type="button"
+            disabled={isBusy}
+            className="font-semibold text-brand-600 underline disabled:opacity-60"
+            onClick={onRetrySave}
+          >
+            다시 시도
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** [취소]·[확인] 버튼 줄: 버튼 글·빨강은 카드 동사(actionButton) */
+export function CardButtons({
+  button,
+  isLocked,
+  isConfirmDisabled,
+  onCancel,
+  onConfirm,
+}) {
+  return (
+    <div className="flex justify-end gap-2 border-t border-line pt-3 max-[760px]:[&>button]:flex-1">
+      <button
+        type="button"
+        className={BTN_SECONDARY}
+        disabled={isLocked}
+        onClick={onCancel}
+      >
+        취소
+      </button>
+      <button
+        type="button"
+        className={button.isDanger ? BTN_DANGER : BTN_PRIMARY}
+        disabled={isConfirmDisabled}
+        onClick={onConfirm}
+      >
+        {button.text}
+      </button>
     </div>
   );
 }
@@ -129,11 +207,6 @@ export default function ActionCard({
     (isActive || item.unsaved || isBusy);
   if (!isShown) return null;
 
-  const shownFields = errorFieldsShown(card, input);
-  const errorLines = Object.entries(fieldErrors)
-    .filter(([field]) => !shownFields.includes(field))
-    .map(([field, message]) => `${actionFieldName(field)}: ${message}`);
-  if (item.formError) errorLines.push(item.formError);
   const isLocked = isBusy || Boolean(item.unsaved) || isChoiceDisabled;
   const isConfirmDisabled = isLocked || missingFields(card, input).length > 0;
   const hasButtons = isActive && !item.unsaved;
@@ -183,56 +256,15 @@ export default function ActionCard({
             isPhotoAsked={item.isPhotoAsked}
           />
         )}
-        {isBusy && (
-          <p role="status" className="text-sm leading-[22px] text-subtle">
-            {card.label ?? '요청'}을(를) 처리하고 있어요…
-          </p>
-        )}
-        {errorLines.length > 0 && (
-          <ul
-            role="alert"
-            className="flex flex-col gap-1 text-sm leading-[22px] text-danger"
-          >
-            {errorLines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {item.unsaved && (
-          <p
-            role="alert"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-[22px] text-danger"
-          >
-            결과를 저장하지 못했어요.
-            <button
-              type="button"
-              disabled={isBusy}
-              className="font-semibold text-brand-600 underline disabled:opacity-60"
-              onClick={onRetrySave}
-            >
-              다시 시도
-            </button>
-          </p>
-        )}
+        <CardStatusLines item={item} onRetrySave={onRetrySave} />
         {hasButtons && (
-          <div className="flex justify-end gap-2 border-t border-line pt-3 max-[760px]:[&>button]:flex-1">
-            <button
-              type="button"
-              className={BTN_SECONDARY}
-              disabled={isLocked}
-              onClick={onCancel}
-            >
-              취소
-            </button>
-            <button
-              type="button"
-              className={button.isDanger ? BTN_DANGER : BTN_PRIMARY}
-              disabled={isConfirmDisabled}
-              onClick={onConfirm}
-            >
-              {button.text}
-            </button>
-          </div>
+          <CardButtons
+            button={button}
+            isLocked={isLocked}
+            isConfirmDisabled={isConfirmDisabled}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+          />
         )}
       </section>
     </div>
