@@ -59,7 +59,8 @@ import {
   nextDueYmd,
 } from './actionForm';
 
-const LABEL_CLASS = 'text-sm leading-[22px] text-subtle';
+/** 칸 이름: 두 줄로 넘어가면 단어 단위로 꺾는다(추가-7) */
+const LABEL_CLASS = 'text-sm leading-[22px] break-keep text-subtle';
 const VALUE_CLASS = 'min-w-0 break-words text-base leading-6 text-ink';
 const MISSING = '입력해 주세요';
 /** 칩·드롭다운으로 고르는 빈 칸(코드·예/아니요·값 목록) */
@@ -71,8 +72,10 @@ const PROFILE_PHOTO_MISSING = '사진을 올려 주세요';
 
 /** 빈 사진 칸 안내: 프로필 사진 카드는 늘 "사진을 올려 주세요" */
 const photoMissingText = (card, isPhotoAsked) => {
+  /** 평소 빈 사진 칸은 칸 안 글 + 빨간 테두리만, 아래 안내는 사진 없이 확인 말이 왔을 때만(추가-5) */
+  if (!isPhotoAsked) return null;
   if (card.tool === MEMBER_PROFILE_TOOL) return PROFILE_PHOTO_MISSING;
-  return isPhotoAsked ? PHOTO_FIRST : MISSING;
+  return PHOTO_FIRST;
 };
 
 /** 직접 입력 검사항목 코드(HLTG12) */
@@ -261,9 +264,7 @@ function ArrayItems({
               const isMissing = isEmpty(value[sub]);
               return (
                 <div key={sub} className="flex flex-col gap-1">
-                  <span className="text-sm leading-[22px] text-subtle">
-                    {actionFieldName(sub)}
-                  </span>
+                  <span className={LABEL_CLASS}>{actionFieldName(sub)}</span>
                   <EditableValue
                     card={card}
                     field={sub}
@@ -273,9 +274,9 @@ function ArrayItems({
                     isDisabled={isDisabled}
                     onChangeInput={(patch) => changeRow(index, patch)}
                   />
-                  {isMissing && (
+                  {isMissing && isChipParam(itemParam) && (
                     <span className="text-sm leading-[22px] text-danger">
-                      {editableMissingText(itemParam)}
+                      {PICK_MISSING}
                     </span>
                   )}
                 </div>
@@ -328,8 +329,8 @@ function CheckupValue({ input, isDisabled, onChange }) {
         value={null}
         placeholder="검진기록을 골라 주세요"
         label="검진기록"
-        size="sm"
         invalid
+        className={MISSING_PICKER}
         disabled={isDisabled}
         options={checkups.map((checkup) => ({
           value: checkup.ckupRcdSn,
@@ -337,9 +338,6 @@ function CheckupValue({ input, isDisabled, onChange }) {
         }))}
         onChange={(ckupRcdSn) => onChange({ ckupRcdSn })}
       />
-      <span className="text-sm leading-[22px] text-danger">
-        넣을 검진기록을 골라 주세요
-      </span>
     </div>
   );
 }
@@ -580,6 +578,24 @@ function BreedValue({ input }) {
 
 /** 칩으로 고르는 칸이 이보다 많으면 펼침 목록 */
 const MAX_CHIP_COUNT = 6;
+/** 빈 필수 칩 칸: 칩 테두리·글자 빨간색(추가-4·5) */
+const CHIP_MISSING = CHIP.replace('border-line', 'border-danger').replace(
+  'text-ink',
+  'text-danger',
+);
+/**
+ * 카드 입력 높이: 펼침 목록·날짜 칸(공용 기본 크기 40px, 760 이하 44px)과 같게(추가-2)
+ * - 공용 INPUT·TimeSelect는 760 이하에서도 40px라 카드 안에서만 44px로 올린다
+ */
+const CARD_INPUT_HEIGHT = 'max-[760px]:h-11';
+/** 빈 필수 칸 안내 글(플레이스홀더)을 테두리와 같은 빨간색으로(추가-3): 입력칸은 aria-invalid, 펼침 목록·날짜는 안 글 색 클래스, 화살표·달력 아이콘도 빨간색(추가-8). 펼친 목록·달력은 다른 곳(portal)에 그려져 닿지 않는다 */
+const MISSING_PLACEHOLDER = 'aria-invalid:placeholder:text-danger';
+const MISSING_PICKER = '[&_.text-placeholder]:text-danger [&_svg]:text-danger';
+const CARD_TIME_HEIGHT =
+  'max-[760px]:[&_input]:h-11 max-[760px]:[&_button]:h-11';
+/** 빈 일시의 시간 칸 글자(오전·--)·화살표도 빨간색(추가-6·8) */
+const MISSING_TIME =
+  '[&_button]:text-danger [&_input]:text-danger [&_input]:placeholder:text-danger [&_svg]:text-danger';
 /** 이보다 긴 글 칸은 여러 줄 */
 const TEXTAREA_LENGTH = 100;
 
@@ -607,14 +623,14 @@ function DateTimeInput({
       <DatePicker
         value={ymd}
         label="날짜"
-        size="sm"
         invalid={isMissing}
         disabled={isDisabled}
-        className="w-[168px]"
+        className={`w-[168px] ${isMissing ? MISSING_PICKER : ''}`}
         onChange={(nextYmd) => change(nextYmd, hm)}
       />
       <TimeSelect
-        className="w-full max-w-[280px] min-w-0"
+        className={`w-full max-w-[280px] min-w-0 ${CARD_TIME_HEIGHT} ${isMissing ? MISSING_TIME : ''}`}
+        invalid={isMissing}
         value={hm}
         disabled={isDisabled}
         onChange={(nextHm) => change(ymd, nextHm)}
@@ -629,16 +645,22 @@ function DateTimeInput({
 }
 
 /** 카드에서 바로 채우는 칸(추가-1): 코드·참거짓은 칩, 날짜·일시는 날짜 입력, 글·숫자는 입력칸 */
-/** 카드에서 고르는 칸인지: 코드·예/아니요·값 목록(EditableValue가 칩·드롭다운으로 그림) */
-const isPickParam = (param) =>
-  isValueList(param) ||
-  param.type === 'code' ||
-  param.type === 'boolean' ||
-  hasValues(param);
+/** 고를 값 개수: 값 목록·예/아니요·코드 */
+const optionCount = (param) => {
+  if (hasValues(param)) return param.values.length;
+  if (param.type === 'boolean') return 2;
+  return param.codes?.length ?? 0;
+};
 
-/** 입력 칸 밑 빈 칸 안내: 고르는 칸은 "골라 주세요", 나머지는 "입력해 주세요" */
-const editableMissingText = (param) =>
-  isPickParam(param) ? PICK_MISSING : MISSING;
+/**
+ * 칩으로 고르는 칸인지: 값 목록(여러 개)이거나, 코드·예/아니요·값 목록 칸의 값이 칩 개수 이하
+ * - 칩은 칸 안에 안내 글을 둘 곳이 없어 빈 칸이면 아래에 빨간 "골라 주세요"(추가-2, 사람 결정 2026-12-01)
+ * - 입력·펼침 목록·날짜 칸은 플레이스홀더 + 빨간 테두리만
+ */
+const isChipParam = (param) =>
+  isValueList(param) ||
+  ((param.type === 'code' || param.type === 'boolean' || hasValues(param)) &&
+    optionCount(param) <= MAX_CHIP_COUNT);
 
 function EditableValue({
   card,
@@ -650,6 +672,10 @@ function EditableValue({
   onChangeInput,
 }) {
   const set = (next) => onChangeInput({ [field]: next });
+  const chipClass = (isOn) => {
+    if (isOn) return CHIP_ON;
+    return isMissing ? CHIP_MISSING : CHIP;
+  };
   const label = actionFieldName(field);
   if (isValueList(param)) {
     /** 여러 개 고르기: 다시 누르면 뺀다, 값은 values 순서대로 넣는다 */
@@ -668,7 +694,7 @@ function EditableValue({
             type="button"
             aria-pressed={picked.includes(item)}
             disabled={isDisabled}
-            className={picked.includes(item) ? CHIP_ON : CHIP}
+            className={chipClass(picked.includes(item))}
             onClick={() => toggle(item)}
           >
             {actionValueName(field, item)}
@@ -701,8 +727,8 @@ function EditableValue({
           value={value ?? null}
           label={label}
           placeholder="골라 주세요"
-          size="sm"
           invalid={isMissing}
+          className={isMissing ? MISSING_PICKER : ''}
           disabled={isDisabled}
           options={options}
           onChange={set}
@@ -717,7 +743,7 @@ function EditableValue({
             type="button"
             aria-pressed={value === option.value}
             disabled={isDisabled}
-            className={value === option.value ? CHIP_ON : CHIP}
+            className={chipClass(value === option.value)}
             onClick={() => set(option.value)}
           >
             {option.label}
@@ -731,10 +757,9 @@ function EditableValue({
       <DatePicker
         value={value ?? ''}
         label={label}
-        size="sm"
         invalid={isMissing}
         disabled={isDisabled}
-        className="w-[168px]"
+        className={`w-[168px] ${isMissing ? MISSING_PICKER : ''}`}
         onChange={set}
       />
     );
@@ -754,21 +779,35 @@ function EditableValue({
     );
   }
   const isNumber = ['int', 'long', 'decimal'].includes(param.type);
-  const isLong = !isNumber && (param.maxLength ?? 0) > TEXTAREA_LENGTH;
+  /** 이메일 칸(…Eml)은 254자까지라도 한 줄(추가-1, 사람 요청 2026-12-01) */
+  const isEmail = /Eml$/.test(field);
+  const isLong =
+    !isNumber && !isEmail && (param.maxLength ?? 0) > TEXTAREA_LENGTH;
   const props = {
     value: value ?? '',
     'aria-label': label,
     'aria-invalid': isMissing,
+    /** 빈 칸 안내는 칸 안에(추가-2) */
+    placeholder: MISSING,
     maxLength: param.maxLength ?? undefined,
     disabled: isDisabled,
     onChange: (event) => set(event.target.value),
   };
-  if (isLong) return <textarea {...props} rows={3} className={TEXTAREA} />;
+  if (isLong) {
+    return (
+      <textarea
+        {...props}
+        rows={3}
+        className={`${TEXTAREA} ${MISSING_PLACEHOLDER}`}
+      />
+    );
+  }
   return (
     <input
       {...props}
+      type={isEmail ? 'email' : 'text'}
       inputMode={isNumber ? 'decimal' : undefined}
-      className={INPUT}
+      className={`${INPUT} ${CARD_INPUT_HEIGHT} ${MISSING_PLACEHOLDER}`}
     />
   );
 }
@@ -832,13 +871,22 @@ function PhotoField({
           disabled={isDisabled}
           aria-invalid={isMissing || Boolean(fileError)}
           className={`flex min-h-30 w-full flex-col items-center justify-center gap-2 rounded-box border border-dashed bg-surface-2 p-4 text-subtle enabled:hover:border-brand-500 enabled:hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 ${
-            fileError ? 'border-danger' : 'border-line-strong'
+            fileError || isMissing ? 'border-danger' : 'border-line-strong'
           }`}
           onClick={() => fileRef.current.click()}
         >
-          <ImagePlus className="size-8" aria-hidden="true" />
-          <b className="font-semibold text-ink">{label}을 올려 주세요</b>
-          <span className="text-sm">{RECEIPT_HELP}</span>
+          <ImagePlus
+            className={`size-8 ${isMissing ? 'text-danger' : ''}`}
+            aria-hidden="true"
+          />
+          <b
+            className={`font-semibold ${isMissing ? 'text-danger' : 'text-ink'}`}
+          >
+            {label}을 올려 주세요
+          </b>
+          <span className={`text-sm ${isMissing ? 'text-danger' : ''}`}>
+            {RECEIPT_HELP}
+          </span>
         </button>
       )}
       {fileError ? (
@@ -846,7 +894,8 @@ function PhotoField({
           {fileError}
         </span>
       ) : (
-        isMissing && (
+        isMissing &&
+        missingText && (
           <span className="text-sm leading-[22px] text-danger">
             {missingText}
           </span>
@@ -1024,13 +1073,13 @@ export default function ActionCardFields({
                   field={field}
                   param={param}
                   value={value}
-                  isMissing={isMissing}
+                  isMissing={isMissing || Boolean(fieldErrors[field])}
                   isDisabled={isDisabled || !isActive}
                   onChangeInput={onChangeInput}
                 />
-                {isMissing && (
+                {isMissing && isChipParam(param) && (
                   <span className="text-sm leading-[22px] text-danger">
-                    {editableMissingText(param)}
+                    {PICK_MISSING}
                   </span>
                 )}
               </div>
