@@ -116,11 +116,96 @@ function PostHead({ post, children, actions }) {
   );
 }
 
+/** 실종 정보 표와 지도. 연락처는 작성자 화면에서만, 이름은 찾았어요 공개 화면에서만 보인다 */
+function MissingInfoSection({ post, showContact = false, showName = false }) {
+  const breed = getBreedName(post);
+  return (
+    <section aria-labelledby="missing-info-title">
+      <h3 id="missing-info-title" className="text-lg font-bold text-ink">
+        실종 정보
+      </h3>
+      <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 border-t border-line-strong max-[760px]:gap-x-3">
+        {showName && post.petNm && (
+          <InfoRow
+            icon={<Tag size={18} aria-hidden="true" className="text-subtle" />}
+            label="이름"
+          >
+            {post.petNm}
+          </InfoRow>
+        )}
+        <InfoRow
+          icon={
+            <PawPrint size={18} aria-hidden="true" className="text-subtle" />
+          }
+          label="반려동물"
+        >
+          {post.petSeCd
+            ? `${getPetName(post.petSeCd)}${breed ? ` · ${breed}` : ''}`
+            : breed}
+        </InfoRow>
+        <InfoRow
+          icon={
+            <Palette size={18} aria-hidden="true" className="text-subtle" />
+          }
+          label="털 색상"
+        >
+          {post.colrNm}
+        </InfoRow>
+        {post.chrcCn && (
+          <InfoRow
+            icon={<Tag size={18} aria-hidden="true" className="text-subtle" />}
+            label="특징"
+          >
+            {post.chrcCn}
+          </InfoRow>
+        )}
+        <InfoRow
+          icon={
+            <CalendarDays
+              size={18}
+              aria-hidden="true"
+              className="text-subtle"
+            />
+          }
+          label="실종 일시"
+        >
+          {formatSeenAt(post.lastWtnsDt)}
+        </InfoRow>
+        {showContact && (
+          <InfoRow
+            icon={
+              <Phone size={18} aria-hidden="true" className="text-subtle" />
+            }
+            label="연락처"
+          >
+            <span className="font-bold tracking-[0.01em]">{post.cnpl}</span>
+          </InfoRow>
+        )}
+        <InfoRow
+          icon={<MapPin size={18} aria-hidden="true" className="text-subtle" />}
+          label="실종 장소"
+        >
+          {post.wtnsPlcNm}
+        </InfoRow>
+      </dl>
+      <div className="mt-3">
+        <MissingMap
+          place={{
+            wtnsPlcNm: post.wtnsPlcNm,
+            wtnsPlcLat: Number(post.wtnsPlcLat),
+            wtnsPlcLot: Number(post.wtnsPlcLot),
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 const Dot = () => <i className="text-line-strong not-italic">·</i>;
 
 /**
- * 찾았어요로 바뀐 글을 작성자가 아닌 사람이 볼 때: 제목 · 상태 · 처리 시각과 완료 안내만
- * - 서버가 제목·상태·처리 시각 외에는 null로 줌(작성자·등록일·이름 없음)
+ * 찾았어요로 바뀐 글을 작성자가 아닌 사람이 볼 때: 완료 안내, 공개 정보, 댓글
+ * - 서버가 본문·연락처·사진·게시 만료일만 null로 줌
  */
 function FoundPublicView({ post, listTo }) {
   const { data: rail } = useMissingRail();
@@ -128,39 +213,55 @@ function FoundPublicView({ post, listTo }) {
     <div
       className={`grid ${LIST_RAIL_COLS} items-start gap-8 max-[1100px]:grid-cols-1 max-[1100px]:gap-10`}
     >
-      <article className={ARTICLE_CLASS} aria-labelledby="missing-title">
-        <PostHead post={post}>
-          <span>{formatDate(post.dscvSwtcDt)} 찾음</span>
-        </PostHead>
-        <div
-          role="status"
-          className="mt-6 flex flex-col items-center gap-2 rounded-[14px] border border-tone-green-fg/12 bg-tone-green-bg px-6 py-9 text-center"
-        >
-          <PartyPopper
-            size={48}
-            aria-hidden="true"
-            className="text-tone-green-fg"
-          />
-          <h3 className="text-lg font-bold text-ink">
-            {post.petNm ? `${post.petNm}${pickJosa(post.petNm, '이/가')} ` : ''}
-            무사히 가족의 품으로 돌아갔어요
-          </h3>
-          <p className="text-ink-2">
-            여러분의 제보와 관심 덕분이에요. 감사합니다!
+      <div className="flex min-w-0 flex-col gap-4">
+        <article className={ARTICLE_CLASS} aria-labelledby="missing-title">
+          <PostHead post={post}>
+            <span>{formatDate(post.dscvSwtcDt)} 찾음</span>
+          </PostHead>
+          <div
+            role="status"
+            className="mt-6 flex flex-col items-center gap-2 rounded-[14px] border border-tone-green-fg/12 bg-tone-green-bg px-6 py-9 text-center"
+          >
+            <PartyPopper
+              size={48}
+              aria-hidden="true"
+              className="text-tone-green-fg"
+            />
+            <h3 className="text-lg font-bold text-ink">
+              {post.petNm
+                ? `${post.petNm}${pickJosa(post.petNm, '이/가')} `
+                : ''}
+              무사히 가족의 품으로 돌아갔어요
+            </h3>
+            <p className="text-ink-2">
+              여러분의 제보와 관심 덕분이에요. 감사합니다!
+            </p>
+          </div>
+          <p className="mt-5 flex items-start gap-2 text-sm leading-[1.6] text-muted">
+            <LockKeyhole
+              size={18}
+              aria-hidden="true"
+              className="mt-1 shrink-0 text-subtle"
+            />
+            <span>
+              찾았어요로 바뀐 글은 보호자의 개인정보 보호를 위해 본문 · 사진 ·
+              연락처를 공개하지 않아요.
+            </span>
           </p>
-        </div>
-        <p className="mt-5 flex items-start gap-2 text-sm leading-[1.6] text-muted">
-          <LockKeyhole
-            size={18}
-            aria-hidden="true"
-            className="mt-1 shrink-0 text-subtle"
-          />
-          <span>
-            찾았어요로 바뀐 글은 보호자의 개인정보 보호를 위해 본문 · 사진 ·
-            연락처 · 위치 · 댓글을 공개하지 않아요.
-          </span>
-        </p>
-      </article>
+          <div className="mt-6">
+            <MissingInfoSection post={post} showName />
+          </div>
+        </article>
+        <CommentSection
+          targetSn={post.pstSn}
+          authorSn={post.mbrSn}
+          hooks={missingCommentHooks}
+          title="제보 · 댓글"
+          placeholder="목격한 장소와 시간을 자세히 알려 주시면 큰 도움이 돼요"
+          inputId={MISSING_COMMENT_INPUT_ID}
+          canWrite={false}
+        />
+      </div>
 
       <aside aria-label="최근 실종 소식">
         <section aria-labelledby="missing-found-news-title">
@@ -220,7 +321,6 @@ export default function MissingDetail({ post }) {
   /** 만료는 작성자에게만 옴. 서버가 수정·찾았어요·연장을 받지 않아 삭제만 남김 */
   const expired = isExpired(post);
   const isLiked = post.liked;
-  const breed = getBreedName(post);
   const remainDays = isMine && !found && !expired ? getRemainDays(post) : null;
   const expiringSoon = remainDays !== null && remainDays <= 7;
 
@@ -305,109 +405,14 @@ export default function MissingDetail({ post }) {
             >
               <span>
                 &apos;찾았어요&apos;로 바뀌었어요. 이제 다른 사용자에게는 본문 ·
-                사진 · 연락처 · 위치 · 댓글이 보이지 않아요.
+                사진 · 연락처가 보이지 않아요.
               </span>
             </p>
           )}
 
           <PostBody content={post.pstCn}>
             <AttachedImages imgs={post.imgs} className="mb-6" />
-            <section aria-labelledby="missing-info-title">
-              <h3
-                id="missing-info-title"
-                className="text-lg font-bold text-ink"
-              >
-                실종 정보
-              </h3>
-              <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 border-t border-line-strong max-[760px]:gap-x-3">
-                <InfoRow
-                  icon={
-                    <PawPrint
-                      size={18}
-                      aria-hidden="true"
-                      className="text-subtle"
-                    />
-                  }
-                  label="반려동물"
-                >
-                  {getPetName(post.petSeCd)}
-                  {breed && ` · ${breed}`}
-                </InfoRow>
-                <InfoRow
-                  icon={
-                    <Palette
-                      size={18}
-                      aria-hidden="true"
-                      className="text-subtle"
-                    />
-                  }
-                  label="털 색상"
-                >
-                  {post.colrNm}
-                </InfoRow>
-                {post.chrcCn && (
-                  <InfoRow
-                    icon={
-                      <Tag
-                        size={18}
-                        aria-hidden="true"
-                        className="text-subtle"
-                      />
-                    }
-                    label="특징"
-                  >
-                    {post.chrcCn}
-                  </InfoRow>
-                )}
-                <InfoRow
-                  icon={
-                    <CalendarDays
-                      size={18}
-                      aria-hidden="true"
-                      className="text-subtle"
-                    />
-                  }
-                  label="실종 일시"
-                >
-                  {formatSeenAt(post.lastWtnsDt)}
-                </InfoRow>
-                <InfoRow
-                  icon={
-                    <Phone
-                      size={18}
-                      aria-hidden="true"
-                      className="text-subtle"
-                    />
-                  }
-                  label="연락처"
-                >
-                  <span className="font-bold tracking-[0.01em]">
-                    {post.cnpl}
-                  </span>
-                </InfoRow>
-                <InfoRow
-                  icon={
-                    <MapPin
-                      size={18}
-                      aria-hidden="true"
-                      className="text-subtle"
-                    />
-                  }
-                  label="실종 장소"
-                >
-                  {post.wtnsPlcNm}
-                </InfoRow>
-              </dl>
-              <div className="mt-3">
-                <MissingMap
-                  place={{
-                    wtnsPlcNm: post.wtnsPlcNm,
-                    wtnsPlcLat: Number(post.wtnsPlcLat),
-                    wtnsPlcLot: Number(post.wtnsPlcLot),
-                  }}
-                />
-              </div>
-            </section>
+            <MissingInfoSection post={post} showContact />
           </PostBody>
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
