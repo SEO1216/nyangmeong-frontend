@@ -1,6 +1,5 @@
 import { aiApi, aiStream, api } from '@/api/axios';
 import { IS_DEV } from '@/api/env';
-import { addDays, diffDays, getYmdOf } from '@/utils/formatDate';
 
 /**
  * 대화 생성·목록·상세·삭제와 메시지 전송(판정·답변 SSE)은 Python AI 서버(/ai/conversations, ai 저장소 docs/api/chat.md)
@@ -191,12 +190,14 @@ export const saveActionResult = ({
 const OCR_SOURCE_HEALTH = 'AIMC0026';
 /** AI 대화창에서 연 영수증 분석의 요청 출처 */
 const OCR_SOURCE_CHAT = 'AIMC0031';
+/** 가계부 영수증 분석의 요청 출처(대화창 가계부 영수증도 같음, ai docs/api/chat.md expense-card) */
+const OCR_SOURCE_EXPENSE = 'AIMC0027';
 
-/** 영수증 분석 (POST /ai/receipts, multipart): 응답 { recptSn, ocr }에 고른 반려동물 추가 */
+/** 영수증 분석 (POST /ai/receipts, multipart): 응답 { recptSn, ocr }에 고른 반려동물 추가(가계부 영수증은 반려동물 없음) */
 const analyzeReceipt = async ({ file, petSn, ocrRqstSrcCd, signal }) => {
   const form = new FormData();
   form.append('file', file);
-  form.append('petSn', petSn);
+  if (petSn != null) form.append('petSn', petSn);
   form.append('ocrRqstSrcCd', ocrRqstSrcCd);
   const { recptSn, ocr } = await aiApi.post('/receipts', form, { signal });
   return { recptSn, petSn, ocr };
@@ -210,15 +211,25 @@ export const recognizeCheckupReceipt = ({ file, petSn, signal }) =>
 export const analyzeChatReceipt = ({ file, petSn, signal }) =>
   analyzeReceipt({ file, petSn, ocrRqstSrcCd: OCR_SOURCE_CHAT, signal });
 
+/** 대화창 가계부 영수증 분석: 반려동물 없이(petSn은 expense-card에만) */
+export const analyzeChatExpenseReceipt = ({ file, signal }) =>
+  analyzeReceipt({ file, ocrRqstSrcCd: OCR_SOURCE_EXPENSE, signal });
+
 /**
  * 대화창 영수증 결과 이력 저장 (POST /ai/conversations/{aiCnvrsRoomSn}/receipt-result)
  * - result: RECOGNIZED·FAILED·ERROR·CANCELED, 병원명·검진일·금액은 RECOGNIZED일 때만
+ * - recptSn: 분석이 영수증을 만든 실패(추출 0건 FAILED)의 영수증 번호. AI가 말로 검진기록 등록(draft_receipt_checkup)에 쓴다
  * - 방과 사진 메시지는 image-intent가 이미 저장했으므로 함께 보낸 글(cnvrsCn)은 보내지 않는다
  * - 응답: 저장한 메시지(AI 요약)
  */
-export const saveReceiptResult = async ({ aiCnvrsRoomSn, result, ocr }) => {
+export const saveReceiptResult = async ({
+  aiCnvrsRoomSn,
+  result,
+  ocr,
+  recptSn,
+}) => {
   touchConversation(aiCnvrsRoomSn);
-  let body = { result };
+  let body = { result, ...(recptSn != null && { recptSn }) };
   if (result === 'RECOGNIZED') {
     const { hsptlNm, ckupYmd, recptAmt } = ocr;
     body = { ...body, hsptlNm, ckupYmd, recptAmt };
@@ -228,6 +239,57 @@ export const saveReceiptResult = async ({ aiCnvrsRoomSn, result, ocr }) => {
     body,
   );
   return { aiCnvrsRoomSn, messages };
+};
+
+/**
+ * 대화창 영수증 저장 카드 (POST /ai/conversations/{aiCnvrsRoomSn}/receipt-card, ai 저장소 docs/api/chat.md)
+ * - 인식 성공(RECOGNIZED)이면 receipt-result 대신 부른다: 결과 요약 AI 메시지 저장 + 영수증 저장 확인 카드(draft_receipt_save)
+ * - 분석 응답(recptSn·ocr)을 그대로, petSn은 분석 때 고른 반려동물(구역 없는 영수증의 줄 반려동물)
+ * - 응답: { aiCnvrsRoomSn, messages, action, noCardReason }. 카드를 못 만들면 action null, noCardReason NEEDS_FORM·NO_TOOL
+ */
+export const saveReceiptCard = async ({
+  aiCnvrsRoomSn,
+  recptSn,
+  petSn,
+  ocr,
+}) => {
+  touchConversation(aiCnvrsRoomSn);
+  const { messages, action, noCardReason } = await aiApi.post(
+    `/conversations/${aiCnvrsRoomSn}/receipt-card`,
+    { result: 'RECOGNIZED', recptSn, petSn, ocr },
+  );
+  return { aiCnvrsRoomSn, messages, action, noCardReason };
+};
+
+/**
+ * 대화창 가계부 영수증 지출 카드 (POST /ai/conversations/{aiCnvrsRoomSn}/expense-card, ai 저장소 docs/api/chat.md)
+ * - result: RECOGNIZED·FAILED·ERROR·CANCELED. recptSn·ocr는 RECOGNIZED일 때만(분석 응답 그대로)
+ * - petSn: 사진 턴에서 정한 반려동물(없으면 공용 지출)
+ * - 방과 사진 메시지는 image-intent가 이미 저장했으므로 함께 보낸 글(cnvrsCn)은 보내지 않는다
+ * - 응답: { aiCnvrsRoomSn, messages, action(지출 등록 확인 카드 draft_expense) | null, noCardReason('NO_TOOL') | null }
+ */
+export const saveExpenseCard = async ({
+  aiCnvrsRoomSn,
+  result,
+  recptSn,
+  petSn,
+  ocr,
+}) => {
+  touchConversation(aiCnvrsRoomSn);
+  const body =
+    result === 'RECOGNIZED'
+      ? { result, recptSn, ocr, ...(petSn != null && { petSn }) }
+      : { result, ...(petSn != null && { petSn }) };
+  const { messages, action, noCardReason } = await aiApi.post(
+    `/conversations/${aiCnvrsRoomSn}/expense-card`,
+    body,
+  );
+  return {
+    aiCnvrsRoomSn,
+    messages,
+    action: action ?? null,
+    noCardReason: noCardReason ?? null,
+  };
 };
 
 /**
@@ -267,34 +329,6 @@ export const saveCheckupCard = async ({
     action: action ?? null,
     noCardReason: noCardReason ?? null,
   };
-};
-
-/** 건강기록 병원 일정 종류(HLTG, 케어 캘린더) */
-const HOSPITAL_SCHEDULE = 'HLTC0057';
-const NEAR_SCHEDULE_DAYS = 7;
-
-/**
- * 대화창 검진기록 만들기: 가까운 예정 병원 일정 1건 (GET /api/pets/{petSn}/care-schedules, JAJ)
- * - 건강 일지 검진기록 추가(FN-HLT-002-46)와 같은 규칙: 같은 날 병원 일정이 있으면 서버가 연결하므로 null,
- *   없으면 앞뒤 7일 안의 검진기록 없는 병원 일정 중 가장 가까운 것(거리가 같으면 먼저 등록된 일정)
- */
-export const findChatNearSchedule = async ({ petSn, ckupYmd }) => {
-  const schedules = await api.get(`/pets/${petSn}/care-schedules`, {
-    params: {
-      fromYmd: addDays(ckupYmd, -NEAR_SCHEDULE_DAYS),
-      toYmd: addDays(ckupYmd, NEAR_SCHEDULE_DAYS),
-      schdlKndCd: HOSPITAL_SCHEDULE,
-    },
-  });
-  const distance = (schedule) =>
-    Math.abs(diffDays(ckupYmd, getYmdOf(schedule.schdlDt)));
-  if (schedules.some((schedule) => distance(schedule) === 0)) return null;
-  return (
-    schedules
-      .filter((schedule) => schedule.ckupRcdCnt === 0)
-      .sort((a, b) => distance(a) - distance(b) || a.schdlSn - b.schdlSn)[0] ??
-    null
-  );
 };
 
 /**
@@ -348,14 +382,6 @@ export const getChatBreeds = (petSeCd) =>
  */
 export const saveChatEquippedImage = ({ pixelCharSn, itemSns }) =>
   aiApi.post(`/characters/${pixelCharSn}/equipped-image`, { itemSns });
-
-/**
- * 대화창 검진기록 만들기 (POST /api/pets/{petSn}/checkups, JAJ)
- * - body: ckupYmd·hsptlNm·ckupTypeCd·ckupCn·ckupMemoCn, schdlSn이 있으면 그 일정을 검진일로 옮겨 연결
- * - 응답: 저장한 검진기록({ petSn, ckupRcdSn, … })
- */
-export const createChatCheckup = ({ petSn, body }) =>
-  api.post(`/pets/${petSn}/checkups`, body);
 
 /**
  * 대화창에서 분석한 영수증 인식 결과 (GET /api/receipts/{recptSn}?petSn=, Spring)
@@ -430,6 +456,8 @@ export const IMAGE_KIND = {
   SKIN: 'SKIN',
   /** 반려동물 눈 문제 사진: 눈 분석으로(2026-11-24) */
   EYE: 'EYE',
+  /** 글이 사진 용도 밖의 앱 일을 말함: 같은 방 /messages를 글 없이 불러 답·카드를 받는다(2026-11-27) */
+  AGENT: 'AGENT',
 };
 
 /**

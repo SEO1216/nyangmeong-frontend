@@ -79,7 +79,7 @@ export default function ServiceSection() {
     <section
       id="service"
       ref={sectionRef}
-      className="relative flex min-h-[calc(100dvh-5rem)] w-full scroll-mt-20 flex-col items-center justify-center overflow-hidden bg-white py-24"
+      className="relative flex min-h-dvh w-full scroll-mt-20 snap-start flex-col items-center justify-center overflow-hidden bg-white py-24"
     >
       <div className="flex w-full flex-col items-center px-6">
         <SectionTitle

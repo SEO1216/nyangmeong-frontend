@@ -13,9 +13,11 @@ import {
   fileFields,
   generatedInput,
   jsonInput,
+  withGenerated,
   missingFields,
   resultInput,
 } from './actionForm';
+import { AI_ROLE } from '../shared/aiCodes';
 
 /** 결과 저장 status(ActionResultRequest) */
 export const ACTION_STATUS = {
@@ -73,7 +75,7 @@ const STATUS_BY_RESULT = {
 };
 
 /**
- * 확인 카드(ACTION) 목록: 서버에 저장되지 않아 새로고침하면 사라진다(등록 카드와 같다)
+ * 확인 카드(ACTION) 목록: 처리 전 카드(가장 최근 묶음)는 서버가 저장해 방을 다시 열면 되살린다
  * - 카드는 칸 이름·값으로 보이고 [확인]·[취소] 버튼이 있다(사람 결정 2026-11-24). 말로 하는 확인(done.execute)·취소(카드 버림)도 그대로
  * - 항목: { key, card, input, afterSn, anchorSn, status, isBusy, fieldErrors, formError, unsaved, resultText, resultMsgSn }
  * - status: 'pending' | 'done' | 'cancelled' | 'failed' | 'dropped'(취소 말·다른 말로 버림)
@@ -85,6 +87,8 @@ const STATUS_BY_RESULT = {
  *
  * onAgentReady({ aiCnvrsRoomSn, agentToken, results, afterSn }): results는 카드 순서 [{ tool, status, errors?, data? }]
  * - 모두 취소면 부르지 않는다. 카드를 버리거나(drop) 새 메시지를 보내면(discardAgents) 그 토큰은 버린다
+ *
+ * 처리 전 카드 되살리기: 서버가 대화 상세 pendingActions로 준다(FN-AIM-012-16). 방을 열면 restore
  */
 export function useActionCards({ onAgentReady } = {}) {
   const [actionCards, setActionCards] = useState([]);
@@ -151,6 +155,7 @@ export function useActionCards({ onAgentReady } = {}) {
   /** 새 카드 항목 */
   const toItem = ({
     key,
+    aiCnvrsRoomSn = null,
     group = key,
     agentToken = null,
     card,
@@ -160,6 +165,8 @@ export function useActionCards({ onAgentReady } = {}) {
     photoFields,
   }) => ({
     key,
+    /** 카드를 받은 방: 되살리기에서 이번 화면 카드가 있는지 본다 */
+    aiCnvrsRoomSn,
     group,
     agentToken,
     card,
@@ -288,7 +295,7 @@ export function useActionCards({ onAgentReady } = {}) {
     if (missingFields(item.card, item.input).length > 0) return;
     const input = resultInput(item.card, item.input);
     const savedInput = jsonInput(item.card, item.input);
-    const generated = item.generated ?? generatedInput(item.card);
+    const generated = item.generated ?? generatedInput(item.card, input);
     patchCard(key, {
       isBusy: true,
       fieldErrors: {},
@@ -298,7 +305,10 @@ export function useActionCards({ onAgentReady } = {}) {
     let data;
     try {
       data = await executeAction.mutateAsync(
-        buildActionRequest(item.card, { ...input, ...generated }),
+        buildActionRequest(
+          item.card,
+          withGenerated(item.card, input, generated),
+        ),
       );
     } catch (error) {
       const conflictField = FIELD_CONFLICTS[error?.code];
@@ -361,7 +371,7 @@ export function useActionCards({ onAgentReady } = {}) {
    */
   const execute = async (aiCnvrsRoomSn, paramsList) => {
     const items = paramsList.map((params) => {
-      const item = toItem(params);
+      const item = toItem({ aiCnvrsRoomSn, ...params });
       const isPhotoAsked = fileFields(item.card).some((field) =>
         missingFields(item.card, item.input).includes(field),
       );
@@ -374,27 +384,34 @@ export function useActionCards({ onAgentReady } = {}) {
     }
   };
 
-  /** 카드 [확인]: 확인 말("등록해 줘")과 같은 실행 */
-  const confirm = (aiCnvrsRoomSn, key) => {
-    const item = actionCards.find((target) => target.key === key);
-    if (!item || item.status !== 'pending' || item.isBusy || item.unsaved) {
-      return;
-    }
-    run(aiCnvrsRoomSn, item);
+  /** 처리할 수 있는 카드: key 하나 또는 key 목록(한 박스 카드, FN-AIM-012-04) */
+  const actableItems = (keys) =>
+    [keys]
+      .flat()
+      .map((key) => actionCards.find((target) => target.key === key))
+      .filter(
+        (item) =>
+          item && item.status === 'pending' && !item.isBusy && !item.unsaved,
+      );
+
+  /**
+   * 카드 [확인]: 확인 말("등록해 줘")과 같은 실행
+   * - 한 박스 카드는 key 목록: 순서대로 실행하고 하나가 실패해도 나머지를 이어 실행(execute와 같다)
+   */
+  const confirm = async (aiCnvrsRoomSn, keys) => {
+    for (const item of actableItems(keys)) await run(aiCnvrsRoomSn, item);
   };
 
-  /** 카드 [취소]: Java 없이 취소 결과만 저장 */
-  const cancel = (aiCnvrsRoomSn, key) => {
-    const item = actionCards.find((target) => target.key === key);
-    if (!item || item.status !== 'pending' || item.isBusy || item.unsaved) {
-      return;
+  /** 카드 [취소]: Java 없이 취소 결과만 저장. 한 박스 카드는 순서대로 모두 */
+  const cancel = async (aiCnvrsRoomSn, keys) => {
+    for (const item of actableItems(keys)) {
+      await saveResult(
+        aiCnvrsRoomSn,
+        item,
+        ACTION_STATUS.CANCELED,
+        jsonInput(item.card, item.input),
+      );
     }
-    saveResult(
-      aiCnvrsRoomSn,
-      item,
-      ACTION_STATUS.CANCELED,
-      jsonInput(item.card, item.input),
-    );
   };
 
   /** 카드 안에서 고른 값(검사 수치의 검진기록): 그 칸의 서버 오류는 지운다 */
@@ -491,6 +508,47 @@ export function useActionCards({ onAgentReady } = {}) {
     setActionCards([]);
   };
 
+  /**
+   * 방을 열 때 서버가 준 처리 전 카드 되살리기(대화 상세 pendingActions, FN-AIM-012-16)
+   * - pending: { aiCnvrsMsgSn, actions }. 카드는 그 AI 메시지 뒤, afterSn은 그 메시지를 부른 내 메시지 바로 앞 번호
+   * - 그 AI 메시지가 목록에 없으면 되살리지 않는다
+   * - 값은 서버가 저장한 카드 값: 새로고침 전에 카드에서 고친 값은 되돌아간다(사람 결정 2026-12-01)
+   * - nextKey: 새 카드 번호를 주는 함수(번호는 화면이 매긴다). 묶음은 첫 카드 번호
+   * - 사진 칸은 붙인 파일이 없어 빈 사진 줄로, 이어 가기 토큰이 없어 agent-continue는 부르지 않는다
+   * - 이미 그 방 카드가 목록에 있으면(이번 화면에서 받은 카드) 되살리지 않는다
+   */
+  const restore = (aiCnvrsRoomSn, messages, pending, nextKey) => {
+    const cards = pending?.actions ?? [];
+    if (cards.length === 0) return;
+    if (actionCards.some((item) => item.aiCnvrsRoomSn === aiCnvrsRoomSn)) {
+      return;
+    }
+    const list = messages ?? [];
+    const anchorIndex = list.findIndex(
+      (message) => message.aiCnvrsMsgSn === pending.aiCnvrsMsgSn,
+    );
+    if (anchorIndex < 0) return;
+    const userIndex = list.findLastIndex(
+      (message, index) =>
+        index < anchorIndex && message.roleCd === AI_ROLE.USER,
+    );
+    const afterSn = userIndex > 0 ? list[userIndex - 1].aiCnvrsMsgSn : 0;
+    let group = null;
+    const items = cards.map((card) => {
+      const key = nextKey();
+      group ??= key;
+      return toItem({
+        key,
+        aiCnvrsRoomSn,
+        group,
+        card,
+        afterSn,
+        anchorSn: pending.aiCnvrsMsgSn,
+      });
+    });
+    setActionCards((prev) => [...prev, ...items]);
+  };
+
   return {
     actionCards,
     add,
@@ -507,5 +565,6 @@ export function useActionCards({ onAgentReady } = {}) {
     attachPhoto,
     photoFieldsOf,
     reset,
+    restore,
   };
 }
