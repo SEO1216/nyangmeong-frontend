@@ -159,6 +159,30 @@ export const isDeleteCard = (card) =>
 export const isDeleteTool = (card) =>
   isDeleteCard(card) || (card.tool?.startsWith('delete_') ?? false);
 
+/** 버튼 글로 쓰지 않는 동사: 진행(섞임)·취소(닫는 [취소]와 겹침)는 [확인] (사람 결정 2026-12-01) */
+const PLAIN_VERBS = ['등록', '수정', '진행', '취소'];
+
+/** 빨간 버튼 동사: 되돌릴 수 없는 일만 (사람 결정 2026-12-01) */
+const DANGER_VERBS = ['삭제', '해제', '거절'];
+
+/**
+ * 확인 카드 버튼 글·색(차이 F, docs/ai-action-cards.md)
+ * - card.verb(AI 카드의 도구 동사, ai tool_prompts.yaml verb)가 있으면 그 동사([해제]·[거절]·[수락]·[저장] …)
+ * - 동사가 등록·수정·진행·취소면 [확인], 빨강은 동사가 삭제·해제·거절일 때만(케어 완료 취소 DELETE도 파랑)
+ * - 동사가 없으면(AI가 아직 싣지 않음) 지우는 도구는 빨간 [삭제], 그 밖은 [확인]
+ */
+export const actionButton = (card) => {
+  const { verb } = card;
+  if (!verb) {
+    const isDanger = isDeleteTool(card);
+    return { text: isDanger ? '삭제' : '확인', isDanger };
+  }
+  return {
+    text: PLAIN_VERBS.includes(verb) ? '확인' : verb,
+    isDanger: DANGER_VERBS.includes(verb),
+  };
+};
+
 /**
  * 쿼리 번호 목록(delete_expenses의 expndSn)은 같은 이름을 되풀이해 보낸다(?expndSn=1&expndSn=2)
  * - axios 기본은 expndSn[]=1이라 Spring @RequestParam List가 받지 못한다

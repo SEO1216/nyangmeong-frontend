@@ -13,7 +13,8 @@ import catalog from './actionCardCatalog.json';
  * - 값 참: 칸 형식대로 예시 값(날짜 오늘, 코드 첫 코드, 숫자 1, 글 "예시", 목록 1줄, 반려동물 첫 아이)
  * - 버튼은 서버에 보내지 않는다. 카드가 원래 부르는 이름 조회(반려동물·초대 등)만 부른다
  * - actionCardCatalog.json 다시 만들기: 8081 GET /internal/ai/tools 응답 data.tools 중 kind CARD를
- *   { tool: name, label, domain, call, params, rules }로 옮기고, label은 ai 저장소 data/tool_prompts.yaml의 같은 도구 label
+ *   { tool: name, label, verb?, domain, call, params, rules }로 옮기고, label·verb는 ai 저장소 data/tool_prompts.yaml의 같은 도구 label·verb
+ *   (verb는 yaml에 있는 도구만. cancel_care_completion·cancel_last_dose의 '취소'는 ai 반영 전 가짜 값, 2026-12-01)
  */
 
 const DOMAIN_NAMES = {
@@ -98,6 +99,7 @@ const sampleItem = (entry, pets, isEmpty) => {
     tool: entry.tool,
     domain: entry.domain,
     label: entry.label,
+    verb: entry.verb ?? null,
     call: entry.call,
     params: entry.params,
     rules: entry.rules,
