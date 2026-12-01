@@ -41,6 +41,7 @@ export const GITHUB_REPOS = [
 export const LANDING_NAV = [
   { name: '서비스 소개', id: 'service' },
   { name: '서비스 과정', id: 'process' },
+  { name: '주요 기능', id: 'health' },
   { name: 'pawever 데이터', id: 'stats' },
   { name: '자주 묻는 질문', id: 'features' },
 ];

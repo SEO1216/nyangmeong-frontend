@@ -93,8 +93,25 @@ function ChatBlock({ isInView }) {
   const firstAiIndex = active.chat.findIndex((m) => m.from === 'ai');
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col-reverse items-center gap-10 px-6 lg:flex-row lg:justify-between lg:gap-8">
-      <FadeIn delay={400} className="w-full max-w-[460px] lg:max-w-[440px]">
+    <div className="mx-auto grid w-full max-w-6xl justify-items-center gap-y-8 px-6 lg:grid-cols-[440px_400px] lg:items-center lg:justify-between lg:justify-items-stretch lg:gap-x-8">
+      <FadeIn
+        delay={100}
+        className="flex flex-col items-center text-center lg:col-start-2 lg:row-start-1 lg:items-start lg:text-left"
+      >
+        <span className="text-[14px] font-medium tracking-wider text-[#2c6669] uppercase md:text-[18px] lg:text-[20px]">
+          AI Manager
+        </span>
+        <h2 className="mt-4 text-[28px] leading-tight font-normal break-keep text-black md:text-[40px] lg:text-[48px]">
+          물어보면,
+          <br />
+          알아서 안내해요
+        </h2>
+      </FadeIn>
+
+      <FadeIn
+        delay={400}
+        className="w-full max-w-[460px] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:max-w-[440px]"
+      >
         {/* 채팅은 연출한 예시 대화라서 보조기기에는 오른쪽 기능 설명으로 전한다 */}
         <div
           aria-hidden="true"
@@ -130,18 +147,10 @@ function ChatBlock({ isInView }) {
       </FadeIn>
 
       <FadeIn
-        delay={100}
-        className="flex w-full flex-col items-center text-center lg:w-[400px] lg:items-start lg:text-left"
+        delay={250}
+        className="w-full max-w-[460px] lg:col-start-2 lg:row-start-2 lg:max-w-none"
       >
-        <span className="text-[14px] font-medium tracking-wider text-[#2c6669] uppercase md:text-[18px] lg:text-[20px]">
-          AI Manager
-        </span>
-        <h2 className="mt-4 text-[28px] leading-tight font-normal break-keep text-black md:text-[40px] lg:text-[48px]">
-          물어보면,
-          <br />
-          알아서 안내해요
-        </h2>
-        <div role="tablist" className="mt-8 flex w-full flex-col gap-3">
+        <div role="tablist" className="flex w-full flex-col gap-3">
           {AI_FEATURES.map((feature) => {
             const Icon = feature.icon;
             const isSelected = feature.id === activeId;
@@ -358,33 +367,37 @@ export default function AiManagerSection() {
           aria-hidden="true"
           className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,rgba(44,102,105,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(44,102,105,0.07)_1px,transparent_1px)] bg-size-[28px_28px] mask-[radial-gradient(ellipse_70%_60%_at_50%_50%,black_30%,transparent_100%)]"
         />
-        <div className="mx-auto flex min-h-dvh max-w-6xl scroll-mt-20 snap-start items-center px-6 pt-8 pb-20 lg:py-0">
-          <div className="flex w-full flex-col items-center gap-10 lg:flex-row lg:justify-between lg:gap-8">
-            <div ref={photoRef} className="flex justify-center lg:order-2">
+        <div
+          id="character"
+          className="mx-auto flex min-h-dvh max-w-6xl scroll-mt-20 snap-start items-center px-6 pt-8 pb-20 lg:py-0"
+        >
+          <div className="grid w-full justify-items-center gap-y-8 lg:grid-cols-[minmax(0,560px)_300px] lg:items-center lg:justify-between lg:justify-items-start lg:gap-x-8">
+            <FadeIn delay={100} className="lg:col-start-1 lg:row-start-1">
+              <CharacterCopy />
+            </FadeIn>
+            <div
+              ref={photoRef}
+              className="flex justify-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-center"
+            >
               <PixelConverter
                 ref={converterRef}
                 className="size-[240px] md:size-[300px]"
               />
             </div>
-            <div className="flex w-full flex-col items-center lg:order-1 lg:w-auto lg:max-w-[560px] lg:items-start">
-              <FadeIn delay={100}>
-                <CharacterCopy />
-              </FadeIn>
-              <ul className="mt-8 flex flex-wrap justify-center gap-2.5 lg:flex-nowrap lg:justify-start">
-                {DOT_FEATURES.map((feature, index) => (
-                  <DotFeature
-                    key={feature.title}
-                    feature={feature}
-                    style={{ transitionDelay: `${index * 80}ms` }}
-                    className={`transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${
-                      isDone
-                        ? 'translate-y-0 opacity-100'
-                        : 'translate-y-4 opacity-0'
-                    }`}
-                  />
-                ))}
-              </ul>
-            </div>
+            <ul className="flex flex-wrap justify-center gap-2.5 lg:col-start-1 lg:row-start-2 lg:flex-nowrap lg:justify-start">
+              {DOT_FEATURES.map((feature, index) => (
+                <DotFeature
+                  key={feature.title}
+                  feature={feature}
+                  style={{ transitionDelay: `${index * 80}ms` }}
+                  className={`transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${
+                    isDone
+                      ? 'translate-y-0 opacity-100'
+                      : 'translate-y-4 opacity-0'
+                  }`}
+                />
+              ))}
+            </ul>
           </div>
         </div>
       </div>
