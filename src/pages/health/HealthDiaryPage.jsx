@@ -94,8 +94,6 @@ function HealthLayout({ petNm, isNoPet = false, children }) {
 }
 
 function HealthDiaryContent({ mbrSn }) {
-  /** 대시보드에서 고른 항목: [오늘 기록하기] 종류를 고른 매일 기록만 (※신규 정책) */
-  const { data: widgetIds = null } = useHealthWidgets(mbrSn);
   const navigate = useNavigate();
   const location = useLocation();
   const { hash } = location;
@@ -211,6 +209,11 @@ function HealthDiaryContent({ mbrSn }) {
     refetch: refetchPets,
   } = useSelectedPet();
   const selectedPetSn = selectedPet?.petSn ?? null;
+  /** 선택한 반려동물의 대시보드 고른 항목: [오늘 기록하기] 종류를 고른 매일 기록만 (※신규 정책). 반려동물을 바꾸면 다시 불러옴 */
+  const { data: widgetIds = null } = useHealthWidgets({
+    petSn: selectedPetSn,
+    mbrSn,
+  });
   /** 반려동물을 바꾸면 다른 반려동물의 관찰 항목 번호가 주소에 남지 않게 삭제 */
   const prevPetSnRef = useRef(selectedPetSn);
   useEffect(() => {
@@ -337,9 +340,9 @@ function HealthDiaryContent({ mbrSn }) {
             <TodayRecordForm
               key={recordForm.token}
               petSn={selectedPet.petSn}
+              petNm={selectedPet.petNm}
               petBdwg={selectedPet.petBdwg}
               initialTypeCd={recordForm.typeCd}
-              mbrSn={mbrSn}
               widgetIds={widgetIds}
               onClose={() => setRecordForm(null)}
             />
