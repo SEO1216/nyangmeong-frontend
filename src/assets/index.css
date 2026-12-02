@@ -22,6 +22,26 @@
     }
   }
 
+  /** 플로팅 AI 매니저 말풍선(도트): 2px 칸씩 끊겨 움직인다. 웹은 위아래, 모바일은 좌우 */
+  --animate-pixel-bob: pixel-bob 1.2s steps(3, jump-none) infinite alternate;
+  @keyframes pixel-bob {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-4px);
+    }
+  }
+  --animate-pixel-bob-x: pixel-bob-x 1.2s steps(3, jump-none) infinite alternate;
+  @keyframes pixel-bob-x {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-4px);
+    }
+  }
+
   /** 무한 스크롤 로딩 원 3개(LoadMore): 왼쪽부터 차례로 0%에서 100%까지 진해졌다가 같은 순서로 옅어진다. 원마다 animation-delay로 차례를 만든다 */
   --animate-dot-fade: dot-fade 1.4s ease-in-out infinite;
   @keyframes dot-fade {
@@ -185,6 +205,66 @@
 /** 막대 자리를 늘 비워 둔다: 막대가 생겨도 내용 너비가 그대로(필요한 스크롤 영역에만 붙인다) */
 @utility scrollbar-stable {
   scrollbar-gutter: stable;
+}
+
+/** 플로팅 AI 매니저 말풍선(도트): 브랜드색 2px 테두리(네 방향 그림자라 꼭짓점 2px이 계단으로 빈다) + 흐림 없는 연청록 그림자 */
+@utility pixel-bubble {
+  box-shadow:
+    0 -2px 0 0 var(--color-brand-500),
+    0 2px 0 0 var(--color-brand-500),
+    -2px 0 0 0 var(--color-brand-500),
+    2px 0 0 0 var(--color-brand-500),
+    0 6px 0 0 var(--color-brand-50);
+}
+
+/** 말풍선 꼬리: 2px 점 하나에 2px 칸 4단 계단을 그림자로 찍는다(16×8px). 첫 줄이 말풍선 테두리를 덮어 이어진다 */
+@utility pixel-tail-down {
+  box-shadow:
+    2px 2px 0 0 var(--color-brand-500),
+    4px 2px 0 0 #fff,
+    6px 2px 0 0 #fff,
+    8px 2px 0 0 #fff,
+    10px 2px 0 0 #fff,
+    12px 2px 0 0 #fff,
+    14px 2px 0 0 #fff,
+    16px 2px 0 0 var(--color-brand-500),
+    4px 4px 0 0 var(--color-brand-500),
+    6px 4px 0 0 #fff,
+    8px 4px 0 0 #fff,
+    10px 4px 0 0 #fff,
+    12px 4px 0 0 #fff,
+    14px 4px 0 0 var(--color-brand-500),
+    6px 6px 0 0 var(--color-brand-500),
+    8px 6px 0 0 #fff,
+    10px 6px 0 0 #fff,
+    12px 6px 0 0 var(--color-brand-500),
+    8px 8px 0 0 var(--color-brand-500),
+    10px 8px 0 0 var(--color-brand-500);
+}
+
+/** 모바일 꼬리: 위 계단을 오른쪽으로 눕힌 것(8×16px) */
+@utility pixel-tail-right {
+  box-shadow:
+    2px 2px 0 0 var(--color-brand-500),
+    2px 4px 0 0 #fff,
+    4px 4px 0 0 var(--color-brand-500),
+    2px 6px 0 0 #fff,
+    4px 6px 0 0 #fff,
+    6px 6px 0 0 var(--color-brand-500),
+    2px 8px 0 0 #fff,
+    4px 8px 0 0 #fff,
+    6px 8px 0 0 #fff,
+    8px 8px 0 0 var(--color-brand-500),
+    2px 10px 0 0 #fff,
+    4px 10px 0 0 #fff,
+    6px 10px 0 0 #fff,
+    8px 10px 0 0 var(--color-brand-500),
+    2px 12px 0 0 #fff,
+    4px 12px 0 0 #fff,
+    6px 12px 0 0 var(--color-brand-500),
+    2px 14px 0 0 #fff,
+    4px 14px 0 0 var(--color-brand-500),
+    2px 16px 0 0 var(--color-brand-500);
 }
 
 @layer components {
