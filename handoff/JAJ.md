@@ -2,13 +2,9 @@
 
 ## 지금 하는 것
 
-끝남 (2026-12-02) — SCR-HLT-011 요약 배너 캐릭터 원 1100px 이상 144px (FN-HLT-011-02, 추가-12). lint·build 0, 사람 확인 끝. 기록은 `milestones/JAJ.md` 「요약 배너 캐릭터 원 1100px 이상 144px」 절. 진행 중인 마일스톤 없음
+끝남 (2026-12-02) — SCR-HLT-011 대시보드 고른 항목을 반려동물 단위로 연결(조회·편집·[항목 편집]은 `/pets/{petSn}/dashboard-widgets`, 튜토리얼 저장만 `/members/me`) + 안내 문구 4건 + 반려동물 등록 직후 추천 항목 토스트. lint·build 0, 사람 확인 끝. 기록은 `milestones/JAJ.md` 「대시보드 고른 항목 반려동물 단위 연결」 절. 진행 중인 마일스톤 없음
 
-| 기능 | 바꿀 파일 | 완료 조건 |
-| --- | --- | --- |
-| 요약 배너 캐릭터 원 | `src/features/health/summary/SummaryBanner.jsx` | 명령: `yarn -s lint`, `yarn -s build` / 화면: 1100px 이상에서 캐릭터 이미지 원·「캐릭터 만들기」 점선 원 144×144px(`size-36`), 760px 미만 64px·760~1099px 128px 그대로, 다른 화면 `size-40` 그대로 |
-
-결정: `size-36`은 `--spacing` 기본 0.25rem 기준값(9rem)이라 임의 값 대신 씀. 두 원이 같은 상수라 한 줄만 고침
+결정: 캐시 키 `healthKeys.widgets(petSn)`, 전체 다시 읽기는 `healthKeys.widgetsAll`. 등록·삭제 뒤 위젯 다시 읽기는 pet 쪽에서 하지 않음(사람 결정). 토스트는 `useCreatePet` onSuccess에서 새 petSn으로 GET 한 번, savedYn=true일 때만
 
 ### 추가 요청
 
@@ -25,6 +21,10 @@
 - (2026-12-02) 추가-12 끝: 종합 건강기록(SCR-HLT-011, FN-HLT-011-02) 요약 배너 캐릭터 원을 1100px 이상에서 160px → 144px(`SummaryBanner.jsx` `STAGE_SIZE`의 `min-[1100px]:size-40` → `size-36`, 주석도). 캐릭터 이미지 원·「캐릭터 만들기」 점선 원이 같은 상수라 둘 다 바뀜. 1100px 미만은 그대로. `size-36`은 사이트 첫 사용, `--spacing` 기본 0.25rem 기준값(9rem). lint·build 0, Playwright 1440에서 144×144·390에서 64 측정. 데모 계정 반려동물에 캐릭터가 없어 이미지 원은 화면으로 못 봄. 커밋 97152b4, develop merge 66e21d6c 후 푸시. 기록은 `milestones/JAJ.md` 「요약 배너 캐릭터 원 1100px 이상 144px」 절. 사람 확인 끝
 
 ## 다음에 할 것
+
+- 팀 알림(마이페이지 담당): `features/pet/queries.js` useCreatePet onSuccess와 `features/pet/api.js` `getDashboardWidgetSavedYn`을 고침(등록 직후 추천 항목 토스트). 대시보드 위젯 설정이 반려동물별로 바뀜
+- 화면 확인 안 함: 반려동물 탭 전환 시 위젯 다시 조회, 편집 저장이 그 반려동물에만 반영, 등록 직후 토스트. Playwright로 볼 때 백엔드를 띄우고 로그인해서 확인
+- 백엔드가 savedYn을 남아 있는 반려동물 행으로만 계산하면, 튜토리얼 때 있던 반려동물을 모두 삭제한 뒤 남은 반려동물 캐시가 최대 5분 예전 값(튜토리얼 늦게 열림). 필요하면 고침
 
 - PR 올리기: 추가-12. `JAJ` 브랜치 푸시 끝(97152b4 + develop merge 66e21d6c). 캡처 3장(`.playwright-mcp/pr/JAJ-20261202-SCR-HLT-011-97152b4-{before-1440,after-1440,after-390}.png`)을 `pr-assets`에 올린 뒤 compare 페이지에서 PR 생성. before-1440은 `size-40` 클래스가 CSS에서 빠져 인라인 `10rem`으로 재현한 캡처. 390은 변경 없어 After만
 

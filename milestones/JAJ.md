@@ -695,6 +695,17 @@
 - 결과: 2026-12-02 lint·build 0(develop merge 뒤 다시 돌려도 0). Playwright 1440에서 콩이·나비 「캐릭터 만들기」 원 144×144, 390에서 64 측정. 데모 계정 반려동물에 캐릭터가 없어 이미지 원은 화면으로 못 봄(같은 상수). 커밋 97152b4, develop merge 66e21d6c 후 푸시. 사람 확인 끝(2026-12-02)
 - 연결 남음: 없음
 
+## SCR-HLT-011 종합 건강기록 · 대시보드 고른 항목 반려동물 단위 연결 — 끝
+
+- 기능: 명세 기능 ID 추가 없음, MAN-004·007(반려동물 단위 저장)과 건강일지 「오늘 기록」 항목에 걸침(※신규 정책)
+- 기다리는 것: 백엔드 「SCR-HLT-011 종합 건강기록 · 건강기록 대시보드 고른 항목 저장」 추가-1(2026-12-02, develop 병합 전)과 공용 DB `db/` 변경 절 v0.15 (4) 실행
+- 완료 조건: 대시보드 카드와 건강일지 「오늘 기록」이 선택한 반려동물의 `GET /api/pets/{petSn}/dashboard-widgets`로 그리고, 반려동물 탭을 바꾸면 다시 조회한다. [대시보드 편집]·[항목 편집] 저장은 `PUT /api/pets/{petSn}/dashboard-widgets`(그 반려동물만). 튜토리얼 저장과 추천 저장만 `PUT /api/members/me/dashboard-widgets`(양육 중인 모든 반려동물에 저장). 튜토리얼 자동 열림은 응답 `savedYn`(회원 단위) 그대로. 요청·응답 모양은 바뀌지 않음. 옛 `GET /api/members/me/dashboard-widgets`는 없어짐
+- 함께 요청받은 것(사람 요청 2026-12-02): 안내 문구 4건(튜토리얼 1단계 「처음 고른 항목은 모든 반려동물에 똑같이 적용돼요…」, 편집 제목 「{이름}의 대시보드 편집」·설명 끝 「고른 항목은 {이름}에게만 적용돼요」(760px 미만 1단계도), 오늘 기록하기 [항목 편집] 「…{이름}의 건강 대시보드에…」), 튜토리얼을 마친 회원(savedYn)의 반려동물 등록 직후 토스트 「{이름}은/는 추천 항목으로 시작해요…」(`features/pet/queries.js` useCreatePet onSuccess, `features/pet/api.js` 조회 함수, 조사는 `utils/josa.js` pickJosa)
+- 바뀐 파일: `features/health/dashboardApi.js`·`queries.js`(키 `widgets(petSn)`·`widgetsAll`, `useSavePetHealthWidgets` 추가), `dashboard/HealthDashboard`·`WidgetTutorialGate`·`WidgetTutorialModal`·`WidgetPicker`, `diary/TodayRecordForm`, `pages/health/HealthDiaryPage`, `features/pet/api.js`·`queries.js`
+- 결정: 등록·삭제 뒤 위젯 다시 읽기는 pet 쪽에서 하지 않음(키가 petSn 기준, 사람 결정). 반려동물별 첫 저장(이전 값 null)이면 다른 반려동물 캐시도 다시 읽음(savedYn 회원 기준). 토스트와 0마리 등록 뒤 다시 열리는 튜토리얼이 겹치는 경우는 그대로 둠(사람 결정)
+- 결과: 2026-12-02 lint·build 0. Playwright 화면 확인은 하지 않음. 사람 확인 끝(2026-12-02)
+- 연결 남음: 없음
+
 ## 제외
 
 - AI매니저 FN-AIM-008 참조 대상 반려동물 선택: 화면 SCR-AIM-008 영수증 업로드는 LJS(분배 표 "AIM-008 영수증 업로드")
