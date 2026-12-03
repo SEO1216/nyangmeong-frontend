@@ -35,7 +35,8 @@ const GRID_CLASS =
 
 /**
  * [건강 대시보드] 종합 건강기록 히어로 아래 (※신규 정책, 흐름도 D1~D10)
- * - 고른 항목은 회원 단위(반려동물을 새로 등록해도 같은 선택). 저장 여부는 서버(savedYn)라 브라우저가 달라도 같음
+ * - 고른 항목은 반려동물별([대시보드 편집]은 선택한 반려동물에만 저장). 튜토리얼 저장만 모든 반려동물에 같은 항목으로 저장
+ *   저장 여부(savedYn)는 회원 기준이고 서버 값이라 브라우저가 달라도 같음
  * - 저장한 적이 없을 때 튜토리얼 자동 열림(D1·D2)은 여기서 하지 않고 페이지의 WidgetTutorialGate 한 곳에서만 한다.
  *   건강 일지·케어 캘린더도 같은 Gate를 써서 세 화면 어디서든 첫 진입에 열림 (※신규 정책, 2026-11-26)
  * - 카드 순서는 저장한 순서 그대로([대시보드 편집] 미리보기에서 끌어 바꿈, D8 4묶음 고정은 버림), AI 건강분석 리포트는 항상 맨 앞(D9)
@@ -56,7 +57,7 @@ export default function HealthDashboard({
   isEditRequested = false,
   onEditClose,
 }) {
-  const widgets = useHealthWidgets(mbrSn);
+  const widgets = useHealthWidgets({ petSn: pet.petSn, mbrSn });
   /** null: 닫힘 / 'tutorial' / 'edit' */
   const [modalMode, setModalMode] = useState(null);
 
@@ -170,7 +171,6 @@ export default function HealthDashboard({
         <WidgetTutorialModal
           mode={openMode}
           isReplay={openMode === 'tutorial'}
-          mbrSn={mbrSn}
           petSn={pet.petSn}
           petNm={pet.petNm}
           savedIds={shownIds}

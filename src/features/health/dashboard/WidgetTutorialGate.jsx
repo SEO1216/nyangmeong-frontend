@@ -12,7 +12,7 @@ import WidgetTutorialModal from './WidgetTutorialModal';
  * - onClose: 닫힌 뒤 부모에 알림. 종합 건강기록은 ?tutorial=1 요청을 끄는 데 써서 튜토리얼이 두 번 뜨지 않게 한다
  */
 export default function WidgetTutorialGate({ mbrSn, petSn, petNm, onClose }) {
-  const widgets = useHealthWidgets(mbrSn);
+  const widgets = useHealthWidgets({ petSn, mbrSn });
   const [isDone, setIsDone] = useState(false);
 
   const isOpen = widgets.isSuccess && widgets.data === null && !isDone;
@@ -21,7 +21,6 @@ export default function WidgetTutorialGate({ mbrSn, petSn, petNm, onClose }) {
   return (
     <WidgetTutorialModal
       mode="tutorial"
-      mbrSn={mbrSn}
       petSn={petSn}
       petNm={petNm}
       savedIds={[]}

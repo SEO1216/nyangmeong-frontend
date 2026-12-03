@@ -28,6 +28,15 @@ export const getLatestWeightRecord = async (petSn) => {
 /** 등록 POST /pets */
 export const createPet = (body) => api.post('/pets', body);
 
+/**
+ * 대시보드 위젯 저장 여부 GET /pets/{petSn}/dashboard-widgets (JAJ)
+ * - savedYn은 회원 기준(어느 반려동물에든 저장했으면 true). 등록 직후 안내 토스트를 띄울지 정하는 데만 쓴다
+ */
+export const getDashboardWidgetSavedYn = async (petSn) => {
+  const { savedYn } = await api.get(`/pets/${petSn}/dashboard-widgets`);
+  return savedYn;
+};
+
 /** 수정 PATCH /pets/{petSn} (보낸 필드만 수정, 문자열 ""는 비움) */
 export const updatePet = ({ petSn, ...body }) =>
   api.patch(`/pets/${petSn}`, body);

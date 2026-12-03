@@ -19,7 +19,10 @@ import {
   getOnceMaxMessage,
   isAfterNow,
 } from '../diaryTypes';
-import { useBulkCreateDailyRecords, useSaveHealthWidgets } from '../queries';
+import {
+  useBulkCreateDailyRecords,
+  useSavePetHealthWidgets,
+} from '../queries';
 import { DECIMAL_MESSAGE, hasOverTwoDecimals } from '../numberFormat';
 import FieldError from '@/components/FieldError';
 
@@ -75,14 +78,14 @@ const getValueError = (typeCd, value, petBdwg) => {
  * - 열릴 때 initialTypeCd 줄(없으면 첫 줄) 값 칸에 포커스
  * - petBdwg: 선택된 반려동물의 프로필 체중(kg). 음수량·식사량 1회 상한 계산용 (※신규 정책)
  * - 대시보드에서 고른 매일 기록만 줄로 보임 (※신규 정책, D11). widgetIds가 null(고른 적 없음)이면 5종 모두 켜진 것으로 봄
- * - [항목 편집]: 항상 보임. widgetIds가 null이어도 5개 켜진 상태에서 칩을 누르면 같은 방식으로 저장 (※신규 정책, 2026-11-26). 매일 기록 5개 칩을 펼침. 칩을 누를 때마다 켜고 끄며 바로 저장(대시보드 기록 항목과 같은 저장소).
+ * - [항목 편집]: 항상 보임. widgetIds가 null이어도 5개 켜진 상태에서 칩을 누르면 같은 방식으로 저장 (※신규 정책, 2026-11-26). 매일 기록 5개 칩을 펼침. 칩을 누를 때마다 켜고 끄며 바로 저장(대시보드 기록 항목과 같은 저장소, 선택한 반려동물에만).
  *   끈 줄만 빠지고 그 줄 값은 버림, 다른 줄 값은 그대로. 마지막으로 켜 둔 하나는 끌 수 없음. [완료](칩 줄 끝 세로 구분선 뒤 청록 네모 버튼)로 접음 (※신규 정책, 2026-11-08)
  */
 export default function TodayRecordForm({
   petSn,
+  petNm,
   petBdwg,
   initialTypeCd,
-  mbrSn,
   widgetIds,
   onClose,
 }) {
@@ -95,7 +98,8 @@ export default function TodayRecordForm({
   /** 서버 요청이 실패했을 때만 켬: null(아님) / 'fields'(칸 안내 있음) / 'retry'(칸 안내 없음) (※신규 정책, 2026-11-30 저장 실패 안내) */
   const [saveFailed, setSaveFailed] = useState(null);
   const bulkCreate = useBulkCreateDailyRecords();
-  const saveWidgets = useSaveHealthWidgets();
+  /** [항목 편집]은 선택한 반려동물에만 저장 */
+  const saveWidgets = useSavePetHealthWidgets();
   /** 다시 그리기만 한다: 시각 검사는 그릴 때마다 현재 시각으로 하므로, 등록 순간 검사 결과를 화면에 맞춘다 */
   const [, rerender] = useReducer((count) => count + 1, 0);
 
@@ -140,7 +144,7 @@ export default function TodayRecordForm({
       ? onIds.filter((id) => id !== item.id)
       : [...onIds, item.id];
     saveWidgets.mutate(
-      { mbrSn, widgetIds: keepWidgetOrder(nextIds) },
+      { petSn, widgetIds: keepWidgetOrder(nextIds) },
       {
         onSuccess: () => {
           if (isOn) updateRow(item.typeCd, emptyRow());
@@ -328,7 +332,7 @@ export default function TodayRecordForm({
               </span>
             </div>
             <p className="text-sm text-muted">
-              켠 항목은 여기와 건강 대시보드에 함께 보여요
+              켠 항목은 여기와 {petNm}의 건강 대시보드에 함께 보여요
             </p>
           </div>
         )}

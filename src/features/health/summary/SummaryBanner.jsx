@@ -12,8 +12,8 @@ import { getInspectionName } from '../summaryApi';
 import { round2 } from '../numberFormat';
 import { formatRange } from './summaryUtils';
 
-/** 캐릭터 원 크기: 760px 미만 64px(요약 띠 높이, ※신규 정책) · 760~1099px 128px · 1100px 이상 160px */
-const STAGE_SIZE = 'size-16 min-[760px]:size-32 min-[1100px]:size-40';
+/** 캐릭터 원 크기: 760px 미만 64px(요약 띠 높이, ※신규 정책) · 760~1099px 128px · 1100px 이상 144px */
+const STAGE_SIZE = 'size-16 min-[760px]:size-32 min-[1100px]:size-36';
 
 /**
  * [종합 건강기록 배너] (※신규 정책, 기능 ID 없음. FN-HLT-011-02 요약 바를 대신한다)
