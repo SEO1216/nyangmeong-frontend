@@ -14,11 +14,17 @@ import {
 import ActionCardFields from './ActionCardFields';
 import AiAvatar from './AiAvatar';
 
-/** 블록 머리: 카드가 정한 반려동물 이름, 못 정했으면 몇 번째 카드인지 */
-const blockTitle = (item, index) =>
+/** 블록의 반려동물 이름: 카드가 정했거나 고른 반려동물, 없으면 undefined */
+const blockPetNm = (item) =>
   item.card.petNm ??
-  item.card.petChoices?.find((pet) => pet.petSn === item.input.petSn)?.petNm ??
-  `${index + 1}번째`;
+  item.card.petChoices?.find((pet) => pet.petSn === item.input.petSn)?.petNm;
+
+/** 블록 머리: 카드가 정한 반려동물 이름, 못 정했으면 몇 번째 카드인지 */
+const blockTitle = (item, index) => blockPetNm(item) ?? `${index + 1}번째`;
+
+/** 결과 줄의 검진상세 바로가기용 검진기록 번호(B-07) */
+const itemCkupRcdSn = (item) =>
+  item.input.ckupRcdSn ?? item.card.input.ckupRcdSn;
 
 /**
  * [같은 도구 카드 한 박스(FN-AIM-012-04)]: 한 응답의 같은 도구 카드 여럿을 한 박스에 반려동물 블록으로
@@ -77,6 +83,7 @@ export default function ActionCardGroup({
                 isAllDone && hasCalendarLink && index === results.length - 1
               }
               petSn={firstPetSn}
+              ckupRcdSn={itemCkupRcdSn(item)}
               isCareItem={isCareItem}
               memoKey={`action-result-${item.key}`}
             />
@@ -135,6 +142,7 @@ export default function ActionCardGroup({
                     text={item.resultText}
                     hasCalendarLink={false}
                     petSn={item.input.petSn}
+                    ckupRcdSn={itemCkupRcdSn(item)}
                     isCareItem={isCareItem}
                     memoKey={`action-result-${item.key}`}
                   />
@@ -167,6 +175,7 @@ export default function ActionCardGroup({
                     onChangeInput={(patch) => onChangeInput(item.key, patch)}
                     photoFields={item.photoFields}
                     isPhotoAsked={item.isPhotoAsked}
+                    isPetInTitle={blockPetNm(item) != null}
                   />
                 )}
                 <CardStatusLines

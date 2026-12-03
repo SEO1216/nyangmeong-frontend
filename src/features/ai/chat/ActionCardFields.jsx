@@ -88,14 +88,11 @@ function SpokenMissing({ hint = SPOKEN_HINT }) {
 const PICK_MISSING = '골라 주세요';
 /** 사진 칸만 빈 채로 확인 말("등록해 줘")이 왔을 때 */
 const PHOTO_FIRST = '사진을 올려야 등록돼요';
-/** 프로필 사진 카드는 등록이 아니라 수정이라 사진 안내를 따로 둔다 */
-const PROFILE_PHOTO_MISSING = '사진을 올려 주세요';
-
-/** 빈 사진 칸 안내: 프로필 사진 카드는 늘 "사진을 올려 주세요" */
+/** 빈 사진 칸 안내: 프로필 사진 카드는 칸 안 "프로필 사진을 올려 주세요"(빨간 글)와 겹치므로 아래 안내 없음(B-03) */
 const photoMissingText = (card, isPhotoAsked) => {
   /** 평소 빈 사진 칸은 칸 안 글 + 빨간 테두리만, 아래 안내는 사진 없이 확인 말이 왔을 때만(추가-5) */
   if (!isPhotoAsked) return null;
-  if (card.tool === MEMBER_PROFILE_TOOL) return PROFILE_PHOTO_MISSING;
+  if (card.tool === MEMBER_PROFILE_TOOL) return null;
   return PHOTO_FIRST;
 };
 
@@ -1011,6 +1008,7 @@ export default function ActionCardFields({
   onChangeInput,
   photoFields = [],
   isPhotoAsked = false,
+  isPetInTitle = false,
 }) {
   const rows = cardRows(card, input);
   /** 칸 없는 카드(예: 튜토리얼 봤음 저장): 빈 목록이 카드 간격을 하나 더 만들지 않게 그리지 않음 */
@@ -1036,9 +1034,10 @@ export default function ActionCardFields({
   /** 빈 필수 반려동물 칩: 다른 빈 칩처럼 빨간 테두리·글자(사람 결정 2026-12-01) */
   const isPetMissing = missing.includes('petSn');
   /** 반려동물 줄: 선택 칸(필수 아님)이 비면 다른 선택 칸처럼 숨김(예: 지출 조건 삭제의 빈 반려동물 = 전체) */
+  /** 한 박스 카드 블록(isPetInTitle)은 머리에 반려동물 이름이 있어 정해진 반려동물 줄을 다시 보이지 않음(B-03) */
   const isPetRowShown =
     'petSn' in card.params &&
-    (input.petSn != null ||
+    ((input.petSn != null && !isPetInTitle) ||
       hasPetChips ||
       missing.includes('petSn') ||
       Boolean(fieldErrors.petSn));

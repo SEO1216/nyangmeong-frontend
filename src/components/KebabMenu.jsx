@@ -58,8 +58,11 @@ export default function KebabMenu({
     const handlePointerDown = (event) => {
       if (!rootRef.current.contains(event.target)) setIsOpen(false);
     };
+    /** Esc는 메뉴만 닫는다: 감싼 모달(AI·채팅 모달, dialog)이 같은 Esc로 닫히지 않게 막는다 */
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setIsOpen(false);
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setIsOpen(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);

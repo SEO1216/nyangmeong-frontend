@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   Info,
 } from 'lucide-react';
+import { generatePath } from 'react-router-dom';
 import AnalyzingStatus from '@/components/AnalyzingStatus';
 import {
   BTN_DANGER,
@@ -57,6 +58,7 @@ export function ResultLine({
   text,
   hasCalendarLink,
   petSn,
+  ckupRcdSn,
   isCareItem,
   memoKey,
 }) {
@@ -67,6 +69,10 @@ export function ResultLine({
   let color = 'text-subtle';
   if (isDone) color = 'text-ok';
   if (status === 'failed') color = 'text-danger';
+  /** 검진기록에 붙는 카드(검사 수치·처방 등, PDF 검사결과지 저장 포함)는 그 검진상세 바로가기(B-07) */
+  const hasCheckupLink = petSn != null && ckupRcdSn != null;
+  const linkClass =
+    'flex items-center gap-1 text-base font-semibold leading-6 text-brand-600 hover:underline';
   return (
     <div>
       <p
@@ -75,16 +81,35 @@ export function ResultLine({
         <Icon aria-hidden="true" className="mt-[3px] size-[18px] shrink-0" />
         {typed.text}
       </p>
-      {isDone && hasCalendarLink && !typed.isRevealing && (
-        <div className="mt-2 flex justify-end">
-          <button
-            type="button"
-            className="flex items-center gap-1 text-base font-semibold leading-6 text-brand-600 hover:underline"
-            onClick={() => openMain(calendarPath(petSn, isCareItem))}
-          >
-            {isCareItem ? '케어리스트에서 보기' : '케어 캘린더에서 보기'}
-            <ArrowRight aria-hidden="true" className="size-[18px]" />
-          </button>
+      {isDone && (hasCalendarLink || hasCheckupLink) && !typed.isRevealing && (
+        <div className="mt-2 flex flex-wrap justify-end gap-x-4">
+          {hasCalendarLink && (
+            <button
+              type="button"
+              className={linkClass}
+              onClick={() => openMain(calendarPath(petSn, isCareItem))}
+            >
+              {isCareItem ? '케어리스트에서 보기' : '케어 캘린더에서 보기'}
+              <ArrowRight aria-hidden="true" className="size-[18px]" />
+            </button>
+          )}
+          {hasCheckupLink && (
+            <button
+              type="button"
+              className={linkClass}
+              onClick={() =>
+                openMain(
+                  generatePath(PATHS.HEALTH_CHECKUP_DETAIL, {
+                    petSn: String(petSn),
+                    ckupRcdSn: String(ckupRcdSn),
+                  }),
+                )
+              }
+            >
+              검진상세에서 보기
+              <ArrowRight aria-hidden="true" className="size-[18px]" />
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -207,6 +232,7 @@ export default function ActionCard({
             text={item.resultText}
             hasCalendarLink={hasCalendarLink}
             petSn={input.petSn ?? card.input.petSn}
+            ckupRcdSn={input.ckupRcdSn ?? card.input.ckupRcdSn}
             isCareItem={isCareItem}
             memoKey={`action-result-${item.key}`}
           />

@@ -272,18 +272,20 @@ export const useDealAction = (room) => {
   return useMutation({
     mutationFn: ({ action, cnclRsn }) =>
       DEAL_API[action]({ otoChatRoomSn, petPrtcMtchSn, cnclRsn }),
-    onSettled: () => {
-      queryClient.invalidateQueries({
-        queryKey: chatKeys.detail(otoChatRoomSn),
-      });
-      queryClient.invalidateQueries({
-        queryKey: chatKeys.messages(otoChatRoomSn),
-      });
-      queryClient.invalidateQueries({ queryKey: ['care-matches'] });
-      queryClient.invalidateQueries({ queryKey: chatKeys.lists });
-      /** 펫돌봄 글·목록의 모집 상태 칩(매칭완료 등)과 채팅 인원수도 함께 맞춘다 */
-      queryClient.invalidateQueries({ queryKey: careKeys.all });
-    },
+    /** 다시 받을 때까지 isPending을 유지해 거래 버튼을 두 번 누르지 못하게 한다(Promise 반환) */
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: chatKeys.detail(otoChatRoomSn),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: chatKeys.messages(otoChatRoomSn),
+        }),
+        queryClient.invalidateQueries({ queryKey: ['care-matches'] }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.lists }),
+        /** 펫돌봄 글·목록의 모집 상태 칩(매칭완료 등)과 채팅 인원수도 함께 맞춘다 */
+        queryClient.invalidateQueries({ queryKey: careKeys.all }),
+      ]),
     onError: (error) => showToast(error.message, { type: 'error' }),
   });
 };
