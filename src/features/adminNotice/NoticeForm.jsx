@@ -62,12 +62,15 @@ function FieldError({ id, message }) {
 }
 
 /** 체크 한 칸 */
-function CheckOption({ checked, onChange, children }) {
+function CheckOption({ checked, onChange, disabled = false, children }) {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-2 font-medium text-ink">
+    <label
+      className={`flex min-h-8 items-center gap-2 font-medium ${disabled ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-ink'}`}
+    >
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
         className="size-4 accent-brand-500"
       />
@@ -80,6 +83,7 @@ function CheckOption({ checked, onChange, children }) {
  * [공지 등록·수정 폼]
  * - notice가 있으면 수정, 없으면 등록
  * - 등록 때 [알림 발송]을 체크하면 확인 모달 뒤 등록, 수정 화면에는 체크 칸이 없다
+ * - 알림 발송은 사용 중인 공지만(서버 400): [사용]을 끄면 [알림 발송]을 풀고 막는다. 다시 켜도 자동으로 체크하지 않는다
  * - 삭제는 없고 사용을 끄면 비노출
  * - [이미지 넣기]: 올린 뒤 내용 커서 자리에 ![](/api/files/번호) 한 줄을 넣는다(HTML 저장 안 함)
  * - 내용 아래 미리보기는 사용자 공지 상세와 같은 PostBody라 그 줄이 이미지로 보인다
@@ -95,6 +99,12 @@ export default function NoticeForm({ notice }) {
   const [useYn, setUseYn] = useState(notice?.useYn ?? true);
   const [notiSndngYn, setNotiSndngYn] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  /** 사용을 끄면 알림 발송도 푼다(사용 중인 공지만 발송, 아니면 서버 400) */
+  const handleUseChange = (nextUseYn) => {
+    setUseYn(nextUseYn);
+    if (!nextUseYn) setNotiSndngYn(false);
+  };
 
   const create = useCreateAdminNotice();
   const update = useUpdateAdminNotice();
@@ -269,15 +279,24 @@ export default function NoticeForm({ notice }) {
         <CheckOption checked={upendFixYn} onChange={setUpendFixYn}>
           상단 고정
         </CheckOption>
-        <CheckOption checked={useYn} onChange={setUseYn}>
+        <CheckOption checked={useYn} onChange={handleUseChange}>
           사용
         </CheckOption>
         {!isEdit && (
-          <CheckOption checked={notiSndngYn} onChange={setNotiSndngYn}>
+          <CheckOption
+            checked={notiSndngYn}
+            onChange={setNotiSndngYn}
+            disabled={!useYn}
+          >
             알림 발송
           </CheckOption>
         )}
       </div>
+      {!isEdit && !useYn && (
+        <p className="-mt-2 text-sm text-subtle">
+          사용 중인 공지만 알림을 보낼 수 있어요
+        </p>
+      )}
       {formError && !isConfirmOpen && (
         <p role="alert" className="text-sm text-danger">
           {formError}

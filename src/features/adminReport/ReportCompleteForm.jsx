@@ -125,6 +125,7 @@ export default function ReportCompleteForm({ report, onReject }) {
             정지 사유
             <textarea
               value={suspnRsn}
+              maxLength={MAX_MEMO_LENGTH}
               placeholder="정지 사유를 입력해 주세요"
               className={`${TEXTAREA_CLASS} mt-1.5 font-normal`}
               onChange={(event) => setSuspnRsn(event.target.value)}
