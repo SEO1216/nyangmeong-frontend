@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { PanelLeftOpen, SquarePen, Trash2, X } from 'lucide-react';
+import { formatDate } from '@/utils/formatDate';
 import DeleteConversationModal from './DeleteConversationModal';
-
-/** 일시 표기 변환 */
-const formatDate = (regDt) => regDt.slice(0, 10).replaceAll('-', '.');
 
 /** 새 대화 헤더와 같이 씀 */
 export const chatHeaderClass =
