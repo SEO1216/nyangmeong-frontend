@@ -2,7 +2,7 @@
 
 ## 지금 하는 것
 
-끝남: SCR-AIM-011 AI 대화창 급한 버그·카드 표시 묶음(B-01~08)과 채팅 창 여는 안내 "열게요"(추가-1) (2026-12-03 검증 통과·사람 확인)
+끝남: SCR-COM-002 전체 메뉴 drawer 닫기 전환 끝 감지(`translate`도 받음, 2026-12-03 검증 1회차 통과·사람 확인)
 
 ## 다음에 할 것
 
@@ -10,11 +10,9 @@
 
 ### 1. 프론트에서 바로 할 수 있는 것 (LJS)
 
-- SCR-AIM-011 급한 묶음 팀 알림(PR 본문, 모두): 공용 `components/KebabMenu.jsx`가 열려 있을 때 Esc를 `preventDefault()`하고 메뉴만 닫음(감싼 AI·채팅 모달·dialog가 같은 Esc로 닫히지 않음). KSJ — `features/chat/queries.js` `useDealAction` `onSettled`가 무효화 Promise를 반환해 다시 받을 때까지 거래 버튼이 막힘(두 번 누름 거절 토스트 없어짐). AI 확인 카드 결과 줄(`ResultLine`)에 `ckupRcdSn`이 있으면 "검진상세에서 보기". 대화창 이동 안내가 채팅 창 열기(`isModal`)면 "창을 열게요"·"N초 후 열려요"(`RouteGuideBubble`)
-- SCR-CMU-005 남은 것(선택): 메시지 시각·날짜 구분선은 `msgDt`가 정해지면 `ChatConversation.jsx`에 날짜 구분선 추가
-- SCR-AIM-011 급한 묶음 참고(검증 보고, 판정 밖): 결과 줄의 검진상세 바로가기는 방을 다시 열면 안 보임(처리한 카드는 서버가 안 되살림). 검사 수치 수정 카드는 칸이 반려동물·수치뿐이라 어느 항목(BUN 등)을 고치는지 안 보임. 전송 실패 때 남는 내 말풍선은 그대로 두기로 함(사람 2026-12-03)
-- SCR-AIM-011 급한 묶음 ai(`ai-ff`에 보냄 2026-12-03): SCR-COM-009 `scrNm` "공통 채팅 모달" → "채팅", 프로필 사진 빈 칸인데 "진행할게요"·내부 지시문 섞임, "채팅 화면으로 가줘"가 MODAL 이동 대신 설명 답·채팅 안내 지식이 예전("연습용 화면"). 고쳤다고 오면 "채팅 화면으로 가줘"로 "채팅 창을 열게요"가 나오는지 봄
-- SCR-COM-002 반응형 남은 것: 실제 대표전화·팩스 번호를 디스코드로 받아 `UserFooter.jsx`의 `TEL_PLACEHOLDER`·`FAX_PLACEHOLDER`에 넣는다. drawer 슬라이드 애니메이션(시안에 있음)·Tab 포커스 가두기는 안 했다. AI 플로팅 버튼의 고양이 이미지(시안 `.fab-ai`, `src/assets/ai-character.png`)는 디자인 담당과 맞춘다
+- SCR-AIM-011 급한 묶음 참고(검증 보고, 판정 밖): 결과 줄의 검진상세 바로가기는 방을 다시 열면 안 보임(처리한 카드는 서버가 안 되살림). 검사 수치 수정 카드는 칸이 반려동물·수치뿐이라 어느 항목(BUN 등)을 고치는지 안 보임 → ai `draft_inspection_value_update`에 `target_fields`(항목 이름·검진일·병원) 요청(`ai-ff`에 보냄 2026-12-03, 받음 — ai 사람이 순서 정함). 오면 프론트는 수정 카드에도 대상 글(`targetText`)을 보이는지 확인·필요하면 추가. 전송 실패 때 남는 내 말풍선은 그대로 두기로 함(사람 2026-12-03)
+- SCR-AIM-011 급한 묶음 ai(`ai-ff`에 보냄 2026-12-03, 받음 — ai 사람이 순서 정함): SCR-COM-009 `scrNm` "공통 채팅 모달" → "채팅", 프로필 사진 빈 칸인데 "진행할게요"·내부 지시문 섞임, "채팅 화면으로 가줘"가 MODAL 이동 대신 설명 답·채팅 안내 지식이 예전("연습용 화면"). 고쳤다고 오면 "채팅 화면으로 가줘"로 "채팅 창을 열게요"가 나오는지 봄
+- SCR-COM-002 반응형 남은 것: 실제 대표전화·팩스 번호를 디스코드로 받아 `UserFooter.jsx`의 `TEL_PLACEHOLDER`·`FAX_PLACEHOLDER`에 넣는다. AI 플로팅 버튼의 고양이 이미지(시안 `.fab-ai`, `src/assets/ai-character.png`)는 디자인 담당과 맞춘다
 - 돌봄 장소 찾기(KSJ `PlaceSearchModal`) 지도 오류 원인 조사(2026-11-05, 말만): 키 없음·서버 재시작 안 함, 카카오 Web 도메인에 `localhost:5180` 미등록, JS 키 대신 REST 키, 카카오맵 사용 설정 OFF, 네트워크·광고 차단. 공용 `hooks/useKakaoMap.js`는 `onload` 안에서 예외가 나면 Promise가 끝나지 않아 안내 없이 검색 버튼만 비활성으로 남는다
 - 선택: `src/utils/formatDate.js`로 바꿀 수 있는 곳 — `ConversationHeader.jsx`의 `formatDate`는 `formatDate(crtDt)`, `features/expense/shared/expenseFormat.js`의 `formatMonthDay`는 `formatDate(expndYmd, { hasYear: false, separator: '-' })`. 이번에 안 건드렸다
 
@@ -92,6 +90,7 @@
 - 백엔드 세션에서: EXPND 사용처 컬럼(varchar(80) NULL, 기준 컬럼은 `CKUP_RCD.HSPTL_NM`, 기존 `DTL_MTTR`과 역할 정리), 초대받은 사람(연동 전)의 PetFace(`GET /pets/{petSn}/character-image`는 `PetAuthorizer`라 막힘), 초대 일부 수락 API(지금은 일괄 수락만), 알림 `mvmnPath`의 초대 식별자 이름(`invitationToken` vs `jntBrupInvtnSn`, 미정)
 
 #### 팀원
+- SCR-CMU-005 채팅 대화 날짜 구분선은 KSJ 몫(사람 2026-12-03 "내 작업이 아님"). 화면설계서 v0.12 영역 4에 있고 메시지 `regDt`로 할 수 있음 — KSJ에게 알릴 것
 - SCR-COM-002 연결 남음: 002-02 `ProtectedRoute`로 감싸기(user 레이아웃은 끝, ai·chat·place·main bare는 위 SCR-COM-003 연결 남음), 002-06 GNB 대상 페이지를 `UserLayout` 아래 라우트로 붙이기(각 담당), 002-09 알림 미확인 수 API(LJS 백엔드), 002-11 채팅 안 읽은 수 조회 위치를 KSJ와 맞추고 연결(KSJ), 002-15 회원 프로필 이미지, 002-24 세션 만료 토스트(SCR-COM-003과 함께)
 - SCR-COM-004 남은 것: 004-08 공동양육 초대 알림 이동(알림 생성 SJM), 004-09 펫돌봄 알림의 채팅 모달(채팅 API·알림 생성 KSJ, 시드 `mvmnPath`는 `/chats`라 방 번호가 없음), 커뮤니티(`AIMC0010`) 알림 이동 경로(KSJ와 결정, `docs/routes.md` 79행에 없음), 공지 알림이 `/notices` 목록인지 `/notices/{sn}` 상세인지 결정. 시간 표시("10분 전")는 `NotificationSummary.regDt`로 화면에서 계산할 수 있다
 - SCR-COM-003 연결 남음: 003-08 로그인 상태로 랜딩에 오면 `/main`으로(`useMe` 필요, 로그인 연결 때, YAY). 003-10 AI 대화창이 401이면 인증 오류 표시 후 창 닫기(SCR-AIM-011). 로그인 화면(ACC-002, YAY)은 성공 뒤 `routes/redirect.js`의 `getRedirectPath(location.search)`로 이동 경로를 정한다(YAY에 알릴 것). 테스트 러너가 없어 이 함수의 회귀 테스트가 없다(러너 추가는 의존성이라 팀 결정)
