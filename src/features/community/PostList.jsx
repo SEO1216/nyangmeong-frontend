@@ -107,7 +107,7 @@ export default function PostList({
                       {item.pstTtl}
                     </h3>
                     <p
-                      className={`mt-3 line-clamp-2 text-base leading-[1.6] text-ink-2 max-[760px]:text-sm ${item.thumbAtchFileSn ? 'min-h-[3.2em]' : ''}`}
+                      className={`mt-3 line-clamp-2 text-base leading-[1.6] text-ink-2 max-[760px]:text-sm ${item.thumbAtchFileSn ? 'min-h-[3.2em] max-[760px]:min-h-0' : ''}`}
                     >
                       {item.pstCn}
                     </p>
@@ -115,7 +115,7 @@ export default function PostList({
                   {item.thumbAtchFileSn && (
                     <span
                       aria-hidden="true"
-                      className="relative col-start-2 row-span-2 row-start-1 min-h-[150px] self-stretch overflow-hidden rounded-[10px] bg-surface-2 max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:min-h-0"
+                      className="relative col-start-2 row-span-2 row-start-1 min-h-[150px] self-stretch overflow-hidden rounded-[10px] bg-surface-2 max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:min-h-0 max-[760px]:w-[calc(100%+2rem)] max-[760px]:self-start"
                     >
                       <FileImage
                         src={publicFileUrl(item.thumbAtchFileSn)}
