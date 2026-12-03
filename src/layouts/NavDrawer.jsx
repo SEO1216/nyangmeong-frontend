@@ -67,11 +67,12 @@ export default function NavDrawer({ onClose, onLogout }) {
     closeTimerRef.current = setTimeout(finishClose, CLOSE_FALLBACK_MS);
   }, [onClose, finishClose]);
 
+  /** Tailwind 4 translate-x-*는 translate 속성을 바꾼다(transform도 받는다) */
   const handleTransitionEnd = (event) => {
     if (
       isClosingRef.current &&
       event.target === event.currentTarget &&
-      event.propertyName === 'transform'
+      (event.propertyName === 'translate' || event.propertyName === 'transform')
     ) {
       finishClose();
     }
