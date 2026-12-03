@@ -81,7 +81,7 @@ const STATUS_BY_RESULT = {
  * - status: 'pending' | 'done' | 'cancelled' | 'failed' | 'dropped'(취소 말·다른 말로 버림)
  * - key는 등록 카드와 같은 번호를 써서 "가장 최근 카드"를 함께 따진다
  * - unsaved: 결과 저장에 실패한 { status, input, errors }, [다시 시도]로 저장만 다시
- * - files: 파일 칸에 붙일 { 칸: File }(분석한 사진). input에 넣어 Java 실행에만 쓰고 결과 저장·다음 메시지에는 싣지 않는다
+ * - files: 파일 칸에 붙일 { 칸: File }(분석한 사진). input에 넣어 Java 실행에만 쓰고 결과 저장·다음 메시지에는 싣지 않는다(다음 메시지에는 붙은 칸 이름만 files로)
  * - group: 한 응답(done.actions)으로 함께 받은 카드 묶음 번호(첫 카드 key). 묶음은 함께 보이고 함께 다음 메시지에 실린다
  * - agentToken: 그 응답의 done.pending.agentToken. 묶음 카드가 모두 끝나면 onAgentReady로 이어 가기를 넘긴다
  *
@@ -445,9 +445,11 @@ export function useActionCards({ onAgentReady } = {}) {
 
   /**
    * 다음 메시지에 실을 가장 최근 확인 카드 묶음: 처리 전 카드만 { keys, actions }
-   * - actions: [{ tool, input, targetText? }], 1장이면 action으로, 2장 이상이면 actions로 보낸다(api.sendMessage)
+   * - actions: [{ tool, input, targetText?, files }], 1장이면 action으로, 2장 이상이면 actions로 보낸다(api.sendMessage)
+   * - files: 사진이 붙은 파일 칸 이름(없으면 빈 목록). 사진은 싣지 않고, 서버가 사진 칸이 빈 카드인지 안다(ai ActionDraft.files)
+   * - attachedByKey: 입력창으로 보내 막 붙인 사진 { 카드 번호: { 칸: File } }(카드 상태에 아직 안 들어갔을 수 있다)
    */
-  const pendingActions = (latestCardKey) => {
+  const pendingActions = (latestCardKey, attachedByKey = {}) => {
     const items = latestGroupItems(latestCardKey).filter(
       (item) => item.status === 'pending' && !item.unsaved,
     );
@@ -458,6 +460,11 @@ export function useActionCards({ onAgentReady } = {}) {
         input: jsonInput(item.card, item.input),
         /** 삭제 카드는 대상 글도 그대로 돌려보낸다(AI 계약 2026-11-25) */
         ...(item.card.targetText && { targetText: item.card.targetText }),
+        files: fileFields(item.card).filter(
+          (field) =>
+            item.input[field] instanceof Blob ||
+            attachedByKey[item.key]?.[field] instanceof Blob,
+        ),
       })),
     };
   };
