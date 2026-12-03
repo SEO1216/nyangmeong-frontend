@@ -179,12 +179,15 @@ export default function useAnswerStream() {
           return null;
         }
         /** 오류 모양 { code, message, fields }: 스트림 전 오류 */
+        /** 첫 글자 전·스트림 전 오류여도 서버에 방이 생겼을 수 있어 목록·상세를 다시 받는다(B-01) */
         if (error && 'fields' in error) {
           setState((prev) => ({ ...prev, status: 'failed', step: null }));
+          refresh();
           return null;
         }
         if (text === '') {
           setState((prev) => ({ ...prev, status: 'error', step: null }));
+          refresh();
           return null;
         }
         /** 글자 뒤 끊김: 서버가 미완료로 저장한 메시지를 다시 불러 표시 */

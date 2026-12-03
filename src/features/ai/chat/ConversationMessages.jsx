@@ -1,3 +1,4 @@
+import { Children } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import ActionCard from './ActionCard';
 import ActionCardGroup from './ActionCardGroup';
@@ -311,7 +312,8 @@ export default function ConversationMessages({
         ];
       })}
       {atEnd.map((card) => renderCard(card))}
-      {children && <li>{children}</li>}
+      {/** 조건부 요소가 모두 false면 빈 li를 만들지 않는다 */}
+      {Children.toArray(children).length > 0 && <li>{children}</li>}
       {afterChildren.map((card) =>
         renderCard(
           card,

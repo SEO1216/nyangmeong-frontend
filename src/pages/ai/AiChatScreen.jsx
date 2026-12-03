@@ -1389,6 +1389,7 @@ export default function AiChatScreen({
                   <RouteGuideBubble
                     key={route.id}
                     label={route.label}
+                    isModal={route.isModal}
                     status={route.status}
                     onCancel={() => setRoute({ ...route, status: 'cancelled' })}
                     onElapsed={handleRouteElapsed}
