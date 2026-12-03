@@ -2114,6 +2114,13 @@
 - 결과 (2026-12-03): 검증 1회차 통과(닫기 버튼·딤·ESC 247~276ms에 `translate` transitionend로 닫힘), 사람 확인
 - 연결 남음: 없음
 
+## SCR-AIM-011 AI 대화창 · 날짜 표기를 공용 formatDate로 — 끝
+- 기능: 없음(정리, 화면설계서 v0.16 SCR-AIM-011 ⑥ 대화 헤더 생성일 표기 유지) — 핸드오프 "선택: formatDate"
+- 기다리는 것: 없음
+- 완료 조건: 대화 헤더 생성일이 `@/utils/formatDate`의 `formatDate`로 나오고 표기는 바꾸기 전과 같다. `yarn -s lint`·`yarn -s build` 통과
+- 결과 (2026-12-03): 검증 1회차 통과(1440px `2026.12.03` 같음, 390px 숨김), 사람 확인. 가계부 `formatMonthDay`는 출력이 같아 안 바꿈(사람 결정)
+- 연결 남음: 없음
+
 ## 제외
 - FN-AIM-009-01~27: 화면 담당이 JAJ(milestone.md "화면과 API 담당이 다른 곳" — AIM-009 영수증 결과 규칙, 화면은 SCR-HLT-002)
 - FN-CMU-005를 뺀 커뮤니티 기능 46개: 화면 담당이 KSJ(milestone.md 담당 표 "커뮤니티(CMU, CMU-005 제외)", 목록은 `milestones/KSJ.md`)

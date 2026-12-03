@@ -2,7 +2,7 @@
 
 ## 지금 하는 것
 
-끝남: SCR-AIM-012 다음 메시지 카드마다 사진 붙인 칸 목록(`files`) 싣기(2026-12-03 검증 1회차·사람 확인, ai 연결 남음)
+끝남: SCR-AIM-011 대화 헤더 생성일을 공용 `formatDate`로(2026-12-03 검증 1회차·사람 확인). 가계부 `formatMonthDay`는 `slice(5)`와 출력이 같아 안 바꾸기로 함(사람 결정)
 
 ## 다음에 할 것
 
@@ -15,7 +15,6 @@
 - SCR-AIM-011 급한 묶음 ai(`ai-ff`에 보냄 2026-12-03, 받음 — ai 사람이 순서 정함): SCR-COM-009 `scrNm` "공통 채팅 모달" → "채팅", 프로필 사진 빈 칸인데 "진행할게요"·내부 지시문 섞임, "채팅 화면으로 가줘"가 MODAL 이동 대신 설명 답·채팅 안내 지식이 예전("연습용 화면"). 고쳤다고 오면 "채팅 화면으로 가줘"로 "채팅 창을 열게요"가 나오는지 봄
 - SCR-COM-002 반응형 남은 것: 실제 대표전화·팩스 번호를 디스코드로 받아 `UserFooter.jsx`의 `TEL_PLACEHOLDER`·`FAX_PLACEHOLDER`에 넣는다. AI 플로팅 버튼의 고양이 이미지(시안 `.fab-ai`, `src/assets/ai-character.png`)는 디자인 담당과 맞춘다
 - 돌봄 장소 찾기(KSJ `PlaceSearchModal`) 지도 오류 원인 조사(2026-11-05, 말만): 키 없음·서버 재시작 안 함, 카카오 Web 도메인에 `localhost:5180` 미등록, JS 키 대신 REST 키, 카카오맵 사용 설정 OFF, 네트워크·광고 차단. 공용 `hooks/useKakaoMap.js`는 `onload` 안에서 예외가 나면 Promise가 끝나지 않아 안내 없이 검색 버튼만 비활성으로 남는다
-- 선택: `src/utils/formatDate.js`로 바꿀 수 있는 곳 — `ConversationHeader.jsx`의 `formatDate`는 `formatDate(crtDt)`, `features/expense/shared/expenseFormat.js`의 `formatMonthDay`는 `formatDate(expndYmd, { hasYear: false, separator: '-' })`. 이번에 안 건드렸다
 
 ### 2. 사람이 정할 것
 
