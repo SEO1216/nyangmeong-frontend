@@ -72,15 +72,18 @@ export default function AdminMembersWithdrawnPage() {
   return (
     <AdminPageFrame title="탈퇴 회원">
       {renderBody()}
-      <p className="mt-4 text-sm text-subtle">
-        파기는 매일 배치가 처리해요. 결과는 배치 현황에서 볼 수 있어요.{' '}
-        <Link
-          to={`${PATHS.ADMIN_BATCHES}?batch=${BATCH_SE.MEMBER_PURGE}`}
-          className="font-semibold text-brand-900 hover:underline"
-        >
-          배치 현황
-        </Link>
-      </p>
+      {/** 파기 안내는 목록을 받았을 때(0건 포함)만. 로딩·403·조회 오류 화면에는 두지 않는다 */}
+      {withdrawn.isSuccess && (
+        <p className="mt-4 text-sm text-subtle">
+          파기는 매일 배치가 처리해요. 결과는 배치 현황에서 볼 수 있어요.{' '}
+          <Link
+            to={`${PATHS.ADMIN_BATCHES}?batch=${BATCH_SE.MEMBER_PURGE}`}
+            className="font-semibold text-brand-900 hover:underline"
+          >
+            배치 현황
+          </Link>
+        </p>
+      )}
     </AdminPageFrame>
   );
 }
