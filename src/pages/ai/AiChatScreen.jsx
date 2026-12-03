@@ -678,8 +678,8 @@ export default function AiChatScreen({
   };
 
   /** 다음 메시지에 실을 카드 묶음: 이름 칩으로 고른 아이(choicePetSn)는 반려동물이 빈 카드에(1장이면 그 카드에) */
-  const sendingActions = (choicePetSn) => {
-    const pending = actions.pendingActions(latestCardKey);
+  const sendingActions = (choicePetSn, attachedByKey) => {
+    const pending = actions.pendingActions(latestCardKey, attachedByKey);
     if (choicePetSn == null) return pending;
     return {
       ...pending,
@@ -720,7 +720,7 @@ export default function AiChatScreen({
     ) {
       setPickedPetSn(newRoomPetSn);
     }
-    const sending = sendingActions(choicePetSn);
+    const sending = sendingActions(choicePetSn, attachedByKey);
     /** 새 메시지는 새 턴: 기다리던 이어 가기는 버린다 */
     actions.discardAgents();
     const result = await answer.start({
