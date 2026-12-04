@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAnalyzeChatReceipt, useSaveReceiptResult } from '../queries';
+import {
+  useAnalyzeChatReceipt,
+  useSaveReceiptCard,
+  useSaveReceiptResult,
+} from '../queries';
 import {
   SERVER_ANALYZE_GUARD_MS,
   getFailureByCode,
@@ -17,20 +21,37 @@ const RESULT_BY_FAILURE = {
  * [대화창 영수증 분석 흐름]
  * - 반려동물 되묻기 → 분석(/ai/receipts) → 결과 카드·실패·취소 (SCR-AIM-013)
  * - 사진 메시지는 image-intent가 그 방(aiCnvrsRoomSn)에 이미 저장, 분석이 끝나면 receipt-result로 요약 한 줄만 저장
+ * - 인식 성공은 receipt-card로 요약 + 영수증 저장 확인 카드(onCard, 추가-3). 카드를 못 만들거나 오류면 미리보기 카드([확인 후 저장] 모달)
  * - 결과 카드 [취소]는 저장 안 함
  * - 이 말풍선이 사진·글을 같이 보여 주므로, 떠 있는 동안 afterMsgSn 뒤 저장 메시지(사진 턴 ~ 요약)는 화면에서 숨김
+ * - registeredRecptSns: 대화로 검진기록을 등록한 영수증 번호. 실패 말풍선의 영수증이 들어 있으면 [직접 입력]을 거둔다('manual')
  */
-export default function useChatReceipt({ onSaved }) {
+export default function useChatReceipt({
+  onSaved,
+  onCard,
+  registeredRecptSns = [],
+}) {
   const analyze = useAnalyzeChatReceipt();
   const saveResult = useSaveReceiptResult();
+  const saveCard = useSaveReceiptCard();
   const abortRef = useRef(null);
   const timerRef = useRef(null);
   const isTimedOutRef = useRef(false);
   /** 지금 말풍선의 번호: 지난 분석의 응답이 새 말풍선을 고치지 않게 */
   const idRef = useRef(0);
-  /** { id, file, text, previewUrl, aiCnvrsRoomSn, afterMsgSn, pet, status, result, failure, savedUntilSn } */
-  const [receipt, setReceipt] = useState(null);
-  /** 'choosing' | 'analyzing' | 'result' | 'failed' | 'cancelled' | 'dismissed' */
+  /** { id, file, text, previewUrl, aiCnvrsRoomSn, afterMsgSn, pet, status, result, failure, savedUntilSn, summary } */
+  const [stored, setStored] = useState(null);
+  /** 말로 등록한 영수증이면 [직접 입력]을 누른 것과 같이 본다(같은 영수증 두 번 등록은 409) */
+  const isRegistered =
+    stored?.status === 'failed' &&
+    stored.result?.recptSn != null &&
+    registeredRecptSns.includes(Number(stored.result.recptSn));
+  const receipt = isRegistered ? { ...stored, status: 'manual' } : stored;
+  const setReceipt = setStored;
+  /**
+   * 'choosing' | 'analyzing' | 'carding'(저장 카드 받는 중) | 'carded'(요약 + 저장 카드) | 'result'(미리보기)
+   * | 'failed' | 'manual'(실패 뒤 [직접 입력] 카드를 띄움) | 'cancelled' | 'dismissed'
+   */
   const status = receipt?.status ?? null;
 
   /** 미리보기 주소 해제 */
@@ -54,10 +75,10 @@ export default function useChatReceipt({ onSaved }) {
   const update = (id, patch) =>
     setReceipt((prev) => (prev?.id === id ? { ...prev, ...patch } : prev));
 
-  /** 분석 결과를 대화 이력에 저장 */
-  const save = (target, result, ocr) =>
+  /** 분석 결과를 대화 이력에 저장: recptSn은 영수증을 만든 실패일 때만 */
+  const save = (target, result, ocr, recptSn) =>
     saveResult.mutate(
-      { aiCnvrsRoomSn: target.aiCnvrsRoomSn, result, ocr },
+      { aiCnvrsRoomSn: target.aiCnvrsRoomSn, result, ocr, recptSn },
       {
         onSuccess: ({ aiCnvrsRoomSn, messages }) => {
           update(target.id, {
@@ -65,6 +86,42 @@ export default function useChatReceipt({ onSaved }) {
             savedUntilSn: messages.at(-1)?.aiCnvrsMsgSn ?? null,
           });
           onSaved({ aiCnvrsRoomSn });
+        },
+      },
+    );
+
+  /**
+   * 인식 성공: receipt-card로 요약 + 저장 카드. 카드 없음(NEEDS_FORM·NO_TOOL)은 미리보기, 오류면 receipt-result로 요약만 저장하고 미리보기
+   */
+  const card = (target, result) =>
+    saveCard.mutate(
+      {
+        aiCnvrsRoomSn: target.aiCnvrsRoomSn,
+        recptSn: result.recptSn,
+        petSn: target.pet.petSn,
+        ocr: result.ocr,
+      },
+      {
+        onSuccess: ({ aiCnvrsRoomSn, messages, action }) => {
+          const last = messages.at(-1);
+          update(target.id, {
+            aiCnvrsRoomSn,
+            savedUntilSn: last?.aiCnvrsMsgSn ?? null,
+            status: action ? 'carded' : 'result',
+            summary: last?.cnvrsCn ?? null,
+          });
+          onSaved({ aiCnvrsRoomSn });
+          if (action) {
+            onCard({
+              action,
+              afterMsgSn: target.afterMsgSn,
+              anchorSn: last?.aiCnvrsMsgSn ?? null,
+            });
+          }
+        },
+        onError: () => {
+          update(target.id, { status: 'result' });
+          save(target, 'RECOGNIZED', result.ocr);
         },
       },
     );
@@ -89,10 +146,15 @@ export default function useChatReceipt({ onSaved }) {
           /** 추출 0건도 영수증은 만들어짐: 직접 입력에 recptSn 전달 */
           if (isEmptyOcr(result.ocr)) {
             update(target.id, { status: 'failed', failure: 'empty', result });
-            return save(target, RESULT_BY_FAILURE.empty);
+            return save(
+              target,
+              RESULT_BY_FAILURE.empty,
+              undefined,
+              result.recptSn,
+            );
           }
-          update(target.id, { status: 'result', result });
-          save(target, 'RECOGNIZED', result.ocr);
+          update(target.id, { status: 'carding', result });
+          card(target, result);
         },
         onError: (error) => {
           clearTimeout(timerRef.current);
@@ -134,6 +196,7 @@ export default function useChatReceipt({ onSaved }) {
       result: null,
       failure: null,
       savedUntilSn: null,
+      summary: null,
     };
     setReceipt(next);
     if (pet) run(next);
@@ -149,6 +212,9 @@ export default function useChatReceipt({ onSaved }) {
   /** 분석 중 [취소]: 요청을 끊으면 서버가 영수증 상태를 '취소'로 기록 */
   const cancel = () => abortRef.current?.abort();
 
+  /** 실패 뒤 [직접 입력]: 검진기록 등록 카드를 띄웠으니 버튼을 거둔다 */
+  const markManual = () => update(receipt.id, { status: 'manual' });
+
   /** 결과 카드 [취소]: 저장 없이 '취소됨' 표시 */
   const dismiss = () => update(receipt.id, { status: 'dismissed' });
 
@@ -162,11 +228,13 @@ export default function useChatReceipt({ onSaved }) {
   return {
     receipt,
     status,
-    isBusy: status === 'choosing' || status === 'analyzing',
+    isBusy:
+      status === 'choosing' || status === 'analyzing' || status === 'carding',
     start,
     choosePet,
     cancel,
     dismiss,
+    markManual,
     reset,
   };
 }

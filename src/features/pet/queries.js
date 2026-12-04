@@ -5,7 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { showToast } from '@/components/toastStore';
 import { healthKeys } from '@/features/health/queries';
+import { pickJosa } from '@/utils/josa';
 import { pointKeys } from '@/features/point/queries';
 import {
   pixelCharacterKeys,
@@ -19,6 +21,7 @@ import {
   createInvitation,
   deleteInvitation,
   createPet,
+  getDashboardWidgetSavedYn,
   deleteCaregiver,
   deletePet,
   getCaregivers,
@@ -113,10 +116,24 @@ export const useCreatePet = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: createPet,
-    /** 새 동물은 캐릭터 목록에도 줄이 생기므로 같이 다시 읽는다(배너의 [캐릭터 만들기] 판정) */
-    onSuccess: () => {
+    /**
+     * 새 동물은 캐릭터 목록에도 줄이 생기므로 같이 다시 읽는다(배너의 [캐릭터 만들기] 판정)
+     * - 건강 대시보드 튜토리얼을 마친 회원(savedYn=true)이면 새 동물은 추천 항목으로 시작한다고 한 번 안내. 조회 실패면 띄우지 않음
+     */
+    onSuccess: (saved, body) => {
       qc.invalidateQueries({ queryKey: petKeys.all });
       qc.invalidateQueries({ queryKey: pixelCharacterKeys.all });
+      const petNm = saved?.petNm ?? body.petNm;
+      getDashboardWidgetSavedYn(saved.petSn)
+        .then((savedYn) => {
+          if (!savedYn) return;
+          showToast(
+            `${petNm}${pickJosa(petNm, '은/는')} 추천 항목으로 시작해요. [대시보드 편집]에서 바꿀 수 있어요.`,
+          );
+        })
+        .catch(() => {
+          /** 안내만 못 띄움: 등록은 이미 끝남 */
+        });
     },
   });
 };

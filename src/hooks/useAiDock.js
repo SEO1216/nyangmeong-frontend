@@ -36,7 +36,8 @@ function hasSeenBubble(key) {
 }
 
 /**
- * 모바일에서 AI 버튼을 우측 가장자리로 접고 펴는 상태 + 회원별 첫 말풍선
+ * 모바일에서 플로팅 묶음(AI 버튼·반려동물 등록)을 우측 가장자리로 접고 펴는 상태 + 회원별 첫 말풍선
+ * - dragHandlers는 묶음을 감싼 요소에 붙인다. 안의 어느 버튼을 끌어도 묶음이 같이 밀린다
  * - mbrSn: 로그인한 회원 번호. 없으면(비로그인) 말풍선 없음, 기록 안 함
  * - shown: 버튼이 실제로 그려지는지. 메인처럼 안 그려지는 동안은 본 것으로 치지 않음
  */
@@ -69,37 +70,31 @@ export default function useAiDock({ mbrSn = null, shown = true } = {}) {
   }
   const bubbleVisible = shown && bubble.key === memberKey && bubble.visible;
 
-  /** 말풍선은 한 번 뜬 것으로 기록한다. 펼치거나 닫을 때까지 유지 */
-  useEffect(() => {
-    if (bubbleVisible) writeStorage(bubble.key, '1');
-  }, [bubbleVisible, bubble.key]);
-
   const updateCollapsed = useCallback((next) => {
     setCollapsed(next);
     writeStorage(DOCK_KEY, next ? 'closed' : 'open');
   }, []);
 
-  const closeBubble = useCallback(
-    () => setBubble((prev) => ({ ...prev, visible: false })),
-    [],
-  );
-  const expand = useCallback(() => {
-    updateCollapsed(false);
-    closeBubble();
-  }, [updateCollapsed, closeBubble]);
+  /** 말풍선은 [AI]로 AI 매니저에 처음 들어갈 때 지우고 본 것으로 기록한다. 그 전까지는 펼치거나 다시 와도 계속 뜬다(추가-1) */
+  const closeBubble = useCallback(() => {
+    if (bubble.key !== null) writeStorage(bubble.key, '1');
+    setBubble((prev) => ({ ...prev, visible: false }));
+  }, [bubble.key]);
+  const expand = useCallback(() => updateCollapsed(false), [updateCollapsed]);
 
   const onPointerDown = (event) => {
     if (!isMobile) return;
     drag.current = { startX: event.clientX, moved: false, active: true };
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event) => {
     if (!drag.current.active) return;
     const dx = event.clientX - drag.current.startX;
-    if (Math.abs(dx) > DRAG_THRESHOLD) {
+    if (!drag.current.moved && Math.abs(dx) > DRAG_THRESHOLD) {
       drag.current.moved = true;
       setDragging(true);
+      /** 끌기 시작한 뒤에만 포인터를 잡는다. 누르자마자 잡으면 묶음 안 버튼(AI·등록)의 click이 묶음으로 가서 열리지 않는다 */
+      event.currentTarget.setPointerCapture(event.pointerId);
     }
     /** 우측으로만 끌기 */
     setOffset(Math.max(0, dx));

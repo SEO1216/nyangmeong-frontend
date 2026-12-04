@@ -55,7 +55,7 @@ import {
 } from './checkupApi';
 import {
   createCheckup,
-  createDailyRecord,
+  bulkCreateDailyRecords,
   createObservationCycle,
   createObservationItem,
   deleteCheckup,
@@ -87,6 +87,7 @@ import {
   refreshHealthReport,
   removeOldHealthWidgets,
   saveHealthWidgets,
+  savePetHealthWidgets,
 } from './dashboardApi';
 import { getHealthSummary } from './summaryApi';
 
@@ -131,7 +132,9 @@ export const healthKeys = {
   checkupYears: (petSn) => ['health', 'checkups', 'years', petSn],
   checkupDetail: (ckupRcdSn) => ['health', 'checkups', 'detail', ckupRcdSn],
   summary: (petSn) => ['health', 'summary', petSn],
-  widgets: (mbrSn) => ['health', 'widgets', mbrSn],
+  /** 대시보드 고른 항목: 반려동물별. 튜토리얼 저장은 모든 반려동물에 저장되므로 widgetsAll로 다시 읽음 */
+  widgetsAll: ['health', 'widgets'],
+  widgets: (petSn) => ['health', 'widgets', petSn],
   /** 일상 기록을 바꾸면 같이 다시 읽도록 daily-records 아래 */
   indicators: (petSn) => ['health', 'daily-records', petSn, 'indicators'],
   recentStools: (petSn) => ['health', 'daily-records', petSn, 'stools'],
@@ -231,7 +234,7 @@ export const useCancelCareRecord = () => useCareMutation(cancelCareRecord);
 
 export const useCreateCareItem = () => useCareMutation(createCareItem);
 
-/** 튜토리얼의 케어 고르기 저장 (※신규 정책) */
+/** 튜토리얼의 케어리스트 항목 저장 (※신규 정책) */
 export const useSaveCareIndications = () =>
   useCareMutation(saveCareIndications);
 
@@ -304,19 +307,22 @@ export const useDailyTrend = (petSn, dailyRcdIdctCd) =>
     enabled: petSn != null,
   });
 
-const useDailyRecordMutation = (mutationFn) => {
+const useDailyRecordMutation = (mutationFn, onError = showErrorToast) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn,
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: healthKeys.dailyRecords }),
-    onError: showErrorToast,
+    onError,
   });
 };
 
-export const useCreateDailyRecord = () =>
-  useDailyRecordMutation(createDailyRecord);
+/** 오늘 기록 한꺼번에 등록: 칸별 400 오류는 모달이 줄마다 보여 주므로 토스트를 띄우지 않음 */
+export const useBulkCreateDailyRecords = () =>
+  useDailyRecordMutation(bulkCreateDailyRecords, (error) => {
+    if (!error.fields) showErrorToast(error);
+  });
 
 export const useUpdateDailyRecord = () =>
   useDailyRecordMutation(updateDailyRecord);
@@ -455,7 +461,29 @@ export const useCreateCheckup = () => useCheckupMutation(createCheckup);
 export const useCreateReceiptCheckup = () =>
   useCheckupMutation(createReceiptCheckup, null);
 
-export const useDeleteCheckup = () => useCheckupMutation(deleteCheckup);
+/**
+ * 검진기록 삭제: 지운 기록의 상세 캐시는 무효화하지 않고 지운다.
+ * 무효화하면 화면을 떠나기 전에 지운 상세를 다시 불러 404·오류 화면이 잠깐 보인다
+ */
+export const useDeleteCheckup = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteCheckup,
+    onSuccess: (_data, { ckupRcdSn }) => {
+      const detailKey = healthKeys.checkupDetail(ckupRcdSn);
+      queryClient.removeQueries({ queryKey: detailKey });
+      queryClient.invalidateQueries({
+        queryKey: healthKeys.checkups,
+        predicate: (query) =>
+          !(query.queryKey[2] === 'detail' && query.queryKey[3] === ckupRcdSn),
+      });
+      queryClient.invalidateQueries({ queryKey: healthKeys.schedules });
+      queryClient.invalidateQueries({ queryKey: healthKeys.careItems });
+    },
+    onError: showErrorToast,
+  });
+};
 
 export const useUpdateCheckup = () => useCheckupMutation(updateCheckup);
 
@@ -597,13 +625,16 @@ export const useHealthSummary = (petSn) =>
  */
 const DASHBOARD_STALE_TIME = 5 * 60 * 1000;
 
-/** 대시보드 고른 항목 조회 옵션: useHealthWidgets와 미리 요청이 같이 씀 */
-const healthWidgetsQuery = (mbrSn) =>
+/**
+ * 대시보드 고른 항목 조회 옵션(반려동물별): useHealthWidgets와 미리 요청이 같이 씀
+ * - mbrSn은 예전 브라우저 저장값을 지우는 데만 씀
+ */
+const healthWidgetsQuery = ({ petSn, mbrSn }) =>
   queryOptions({
-    queryKey: healthKeys.widgets(mbrSn),
+    queryKey: healthKeys.widgets(petSn),
     queryFn: () => {
-      removeOldHealthWidgets(mbrSn);
-      return getHealthWidgets();
+      if (mbrSn != null) removeOldHealthWidgets(mbrSn);
+      return getHealthWidgets(petSn);
     },
     staleTime: DASHBOARD_STALE_TIME,
   });
@@ -627,29 +658,63 @@ export const usePrefetchHealthDashboard = ({ petSn, mbrSn }) => {
     if (petSn != null) queryClient.prefetchQuery(healthReportQuery(petSn));
   }, [queryClient, petSn]);
   /** 0마리면 대시보드를 그리지 않으므로 부르지 않음 */
-  const hasPet = petSn != null;
   useEffect(() => {
-    if (hasPet && mbrSn != null) {
-      queryClient.prefetchQuery(healthWidgetsQuery(mbrSn));
+    if (petSn != null && mbrSn != null) {
+      queryClient.prefetchQuery(healthWidgetsQuery({ petSn, mbrSn }));
     }
-  }, [queryClient, hasPet, mbrSn]);
+  }, [queryClient, petSn, mbrSn]);
 };
 
-/** 대시보드 고른 항목 id 배열(저장 순서). 저장한 적이 없으면 data가 null. 예전 브라우저 저장값은 이때 지움 */
-export const useHealthWidgets = (mbrSn) =>
+/**
+ * 선택한 반려동물의 대시보드 고른 항목 id 배열(저장 순서). 회원이 저장한 적이 없으면 data가 null. 예전 브라우저 저장값은 이때 지움
+ * - 반려동물을 바꾸면 키가 바뀌어 그 반려동물의 설정을 불러옴
+ */
+export const useHealthWidgets = ({ petSn, mbrSn }) =>
   useQuery({
-    ...healthWidgetsQuery(mbrSn),
-    enabled: mbrSn != null,
+    ...healthWidgetsQuery({ petSn, mbrSn }),
+    enabled: petSn != null,
   });
 
-/** 고른 항목 저장(mbrSn은 캐시 키용). 실패하면 서버 message 토스트 */
+/**
+ * 튜토리얼 저장(추천 저장 포함): 모든 반려동물에 저장되므로 지금 반려동물은 바로 바꾸고 모든 반려동물의 설정을 다시 읽음
+ * - petSn은 캐시 키용. 실패하면 서버 message 토스트
+ */
 export const useSaveHealthWidgets = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: saveHealthWidgets,
-    onSuccess: (widgetIds, { mbrSn }) =>
-      queryClient.setQueryData(healthKeys.widgets(mbrSn), widgetIds),
+    onSuccess: (widgetIds, { petSn }) => {
+      queryClient.setQueryData(healthKeys.widgets(petSn), widgetIds);
+      queryClient.invalidateQueries({
+        queryKey: healthKeys.widgetsAll,
+        predicate: ({ queryKey }) => queryKey[2] !== petSn,
+      });
+    },
+    onError: showErrorToast,
+  });
+};
+
+/**
+ * 반려동물별 저장([대시보드 편집]·오늘 기록하기 [항목 편집]): 그 반려동물 설정만 바꿈
+ * - savedYn은 회원 기준이라, 처음 저장(이전 값 null)이었으면 다른 반려동물도 다시 읽어 튜토리얼이 잘못 열리지 않게 함
+ */
+export const useSavePetHealthWidgets = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: savePetHealthWidgets,
+    onSuccess: (widgetIds, { petSn }) => {
+      const key = healthKeys.widgets(petSn);
+      const isFirstSave = queryClient.getQueryData(key) === null;
+      queryClient.setQueryData(key, widgetIds);
+      if (isFirstSave) {
+        queryClient.invalidateQueries({
+          queryKey: healthKeys.widgetsAll,
+          predicate: ({ queryKey }) => queryKey[2] !== petSn,
+        });
+      }
+    },
     onError: showErrorToast,
   });
 };

@@ -1,7 +1,7 @@
 import { api } from '@/api/axios';
 
 /**
- * [우리동네 펫돌봄 API]
+ * [펫돌봄 API]
  * - 목록 GET /care-recruitments, 상세·수정·삭제 /care-recruitments/{petPrtcRcrtSn}, 등록 POST /care-recruitments
  *   등록·수정은 multipart/form-data. 반려동물은 pets[0].petSeCd 같은 인덱스 필드로 보낸다
  * - 좋아요 POST·DELETE /posts/{pstSn}/likes, 신고 POST /reports(펫이야기와 같은 함수)

@@ -2,14 +2,22 @@ import { Pencil } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BTN_PRIMARY } from '@/components/buttonStyles';
 import LoadError from '@/components/LoadError';
+import { LIST_RAIL_COLS } from '@/constants/listLayout';
 import {
   PET_SE_BY_FILTER,
   PET_FILTERS,
   PERIOD_FILTERS,
+  STATUS_FILTERS,
+  STTS_BY_FILTER,
   WTNS_PRD_BY_PERIOD,
 } from '@/features/community/missingCodes';
-import { useMissingList } from '@/features/community/missingQueries';
+import {
+  useMissingInfiniteList,
+  useMissingList,
+} from '@/features/community/missingQueries';
 import MissingList from '@/features/community/missing/MissingList';
+import MissingGuideButton from '@/features/community/missing/MissingGuideButton';
+import useMediaQuery from '@/hooks/useMediaQuery';
 import SubPageLayout from '@/layouts/SubPageLayout';
 import { PATHS } from '@/routes/paths';
 import Skeleton from '@/components/Skeleton';
@@ -45,7 +53,7 @@ function MissingListSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="grid grid-cols-[minmax(0,1fr)_280px] items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-1"
+      className={`grid ${LIST_RAIL_COLS} items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-1`}
     >
       <div className="flex min-w-0 flex-col gap-5">
         <div
@@ -68,7 +76,10 @@ function MissingListSkeleton() {
             </li>
           ))}
         </ul>
-        <Skeleton aria-hidden="true" className="mx-auto h-9 w-64" />
+        {/* 760px 이상은 쪽 번호가 있다(모바일은 무한 스크롤이라 없음) */}
+        <div aria-hidden="true" className="mt-7 hidden min-[760px]:block">
+          <Skeleton className="mx-auto h-9 w-64" />
+        </div>
       </div>
       <div
         aria-hidden="true"
@@ -96,7 +107,6 @@ const writeAction = (
 
 export default function MissingListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const page = Number(searchParams.get('page')) || 1;
   /** 지역은 지역 번호(rgnSn). 숫자가 아니면 전체 */
   const region = /^\d+$/.test(searchParams.get('rgn') ?? '')
     ? searchParams.get('rgn')
@@ -107,27 +117,36 @@ export default function MissingListPage() {
       : '';
   const pet = pick(searchParams.get('pet'), PET_FILTERS);
   const period = pick(searchParams.get('period'), PERIOD_FILTERS);
+  const status = pick(searchParams.get('stts'), STATUS_FILTERS);
   const keyword = searchParams.get('q') ?? '';
   const mine = searchParams.get('mine') === '1';
-  const filters = { mine, region, dong, pet, period, keyword };
+  const filters = { mine, region, dong, pet, period, status, keyword };
 
+  /** 760px 미만(모바일)은 무한 스크롤, 그 밖은 ?page= 쪽 번호. 쓰는 쪽만 요청한다 */
+  const isMobile = useMediaQuery('(width < 760px)');
+  const page = Number(searchParams.get('page')) || 1;
+  const listParams = {
+    size: PAGE_SIZE,
+    rgnSn: dong || region,
+    lostTpofSttsCd: STTS_BY_FILTER[status] ?? '',
+    petSeCd: PET_SE_BY_FILTER[pet] ?? '',
+    wtnsPrd: WTNS_PRD_BY_PERIOD[period] ?? '',
+    keyword,
+    mineYn: mine,
+  };
+  const infinite = useMissingInfiniteList(listParams, { enabled: isMobile });
+  const paged = useMissingList({ ...listParams, page }, { enabled: !isMobile });
   const {
     data: posts,
     isPending,
     isError,
     refetch,
-  } = useMissingList({
-    page,
-    size: PAGE_SIZE,
-    rgnSn: dong || region,
-    petSeCd: PET_SE_BY_FILTER[pet] ?? '',
-    wtnsPrd: WTNS_PRD_BY_PERIOD[period] ?? '',
-    keyword,
-    mineYn: mine,
-  });
+  } = isMobile ? infinite : paged;
 
-  /** 빈 값은 URL에 남기지 않는다. 조건이 바뀌면 첫 쪽부터 */
+  /** 빈 값은 URL에 남기지 않는다. 조건이 바뀌면 목록을 처음부터 다시 받는다 */
   const setQuery = (next) => {
+    /** 검색어만 바뀌면(입력 중 자동 검색) 뒤로 가기 기록을 쌓지 않고 바꿔 끼운다 */
+    const keywordOnly = Object.keys(next).join() === 'keyword';
     const merged = { ...filters, ...next };
     setSearchParams(
       Object.fromEntries(
@@ -137,12 +156,18 @@ export default function MissingListPage() {
           dong: merged.dong,
           pet: merged.pet,
           period: merged.period,
+          stts: merged.status,
           q: merged.keyword,
-          page: merged.page > 1 ? merged.page : '',
+          page: merged.page,
         }).filter(([, value]) => value),
       ),
+      { replace: keywordOnly },
     );
   };
+
+  /** 조건이 바뀌면 page가 빠져 1쪽부터 */
+  const handlePageChange = (nextPage) =>
+    setQuery({ page: nextPage > 1 ? String(nextPage) : '' });
 
   let body;
   if (isPending) {
@@ -157,12 +182,16 @@ export default function MissingListPage() {
   } else {
     body = (
       <MissingList
-        key={keyword}
         posts={posts}
         filters={filters}
-        onChange={(next) => setQuery({ ...next, page: 1 })}
+        onChange={setQuery}
         onReset={() => setSearchParams({})}
-        onPageChange={(nextPage) => setQuery({ page: nextPage })}
+        isMobile={isMobile}
+        page={page}
+        onPageChange={handlePageChange}
+        hasNext={Boolean(infinite.hasNextPage)}
+        isFetchingNext={infinite.isFetchingNextPage}
+        onLoadMore={infinite.fetchNextPage}
         action={writeAction}
       />
     );
@@ -173,6 +202,7 @@ export default function MissingListPage() {
       section="community"
       menu={PATHS.COMMUNITY_MISSING}
       description={DESCRIPTION}
+      sideBottom={<MissingGuideButton />}
     >
       {body}
     </SubPageLayout>

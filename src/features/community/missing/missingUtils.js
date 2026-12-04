@@ -10,7 +10,8 @@ import {
 } from '@/utils/formatDate';
 import { publicFileUrl } from '@/utils/fileUrl';
 
-export const FOUND_PRIVATE_TEXT = '게시글 정보는 비공개로 바뀌었어요';
+export const FOUND_PRIVATE_TEXT =
+  '개인정보 보호를 위해 본문·연락처 등 일부 정보는 비공개로 바뀌었어요';
 
 /** 지역 표시: 서버의 「시도 시군구 읍면동」에서 시도를 빼고 「전주시 효자동」처럼 */
 export const formatArea = (post) =>

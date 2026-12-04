@@ -5,17 +5,23 @@ import DropdownSelect from '@/components/DropdownSelect';
 import DatePicker from '@/components/DatePicker';
 import Checkbox from '@/components/Checkbox';
 import FieldError, { Required } from '@/components/FieldError';
+import FieldFoot from '@/components/FieldFoot';
 import LoadError from '@/components/LoadError';
 import { BTN_PRIMARY, BTN_SECONDARY } from '@/components/buttonStyles';
 import { HELP, INPUT, LABEL } from '@/components/formStyles';
 import Modal from '@/components/Modal';
 import Skeleton from '@/components/Skeleton';
 import { showToast } from '@/components/toastStore';
+import useMediaQuery from '@/hooks/useMediaQuery';
 import { PATHS } from '@/routes/paths';
 import {
   COLR_DRCT_INPT,
   COLR_OPTIONS,
   findColrName,
+  COLR_DRCT_PLACEHOLDER,
+  COLR_GUIDE,
+  COLR_GUIDE_DRCT,
+  getColrDesc,
   PET_GNDR_OPTIONS,
   PET_SE,
   PET_SE_OPTIONS,
@@ -226,7 +232,6 @@ export default function PetFormModal({ petSn = null, onClose, onCreated }) {
       title={isEdit ? '반려동물 수정' : '반려동물 등록'}
       isLarge
       isAutoHeight
-      isSheet
       width={720}
       isDismissDisabled
       isPending={isPending}
@@ -341,6 +346,15 @@ function PetForm({
   const orphanNotice = isOrphanSelected
     ? `${PET_SE_NAME[form.petSeCd]} 털색 목록에 없는 값이에요. 다시 골라 주세요`
     : null;
+  /** 모바일은 털색 칸이 절반 폭이라 안내가 잘려 보여, 목록 설명이 대신하고 종별·직접 입력 안내는 숨긴다. 다시 고르라는 안내는 모바일에서도 보인다 */
+  const isMobile = useMediaQuery('(max-width: 760px)');
+  const colrHelp =
+    orphanNotice ??
+    (isMobile
+      ? null
+      : isColrDrctInpt
+        ? COLR_GUIDE_DRCT
+        : COLR_GUIDE[form.petSeCd]);
 
   const clearError = (...fields) =>
     setErrors((prev) => {
@@ -607,6 +621,7 @@ function PetForm({
                 value={form.petBrdt}
                 onChange={(value) => setField('petBrdt', value)}
                 max={today}
+                monthSelect
                 invalid={Boolean(errors.petBrdt)}
                 describedBy="pet-brdt-e"
               />
@@ -635,7 +650,7 @@ function PetForm({
               id="pet-colr"
               label="털색"
               required
-              help={orphanNotice}
+              help={colrHelp}
               helpId="pet-colr-h"
               error={errors.colr}
             >
@@ -651,11 +666,12 @@ function PetForm({
                     ...colrOptions.map((colr) => ({
                       value: colr.code,
                       label: colr.name,
+                      description: getColrDesc(form.petSeCd, colr.code),
                     })),
                   ]}
                   invalid={Boolean(errors.colr)}
                   describedBy={
-                    orphanNotice ? 'pet-colr-h pet-colr-e' : 'pet-colr-e'
+                    colrHelp ? 'pet-colr-h pet-colr-e' : 'pet-colr-e'
                   }
                   onChange={(value) => setField('colrCd', value)}
                 />
@@ -680,7 +696,7 @@ function PetForm({
                     value={form.colrDrctInptNm}
                     onChange={handleChange}
                     maxLength={20}
-                    placeholder="예: 갈색 바탕에 흰 반점"
+                    placeholder={COLR_DRCT_PLACEHOLDER[form.petSeCd]}
                     aria-invalid={errors.colr ? 'true' : undefined}
                     aria-describedby="pet-colr-e"
                     className={INPUT}
@@ -994,25 +1010,28 @@ function Field({
 }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 ${MOBILE[m]}`}>
-      <div className="flex items-end justify-between gap-2">
-        <label htmlFor={id} className={LABEL}>
-          {label}
-          {required && <Required />}
-          {optional && <Optional />}
-        </label>
-        {count && (
-          <span className="text-sm text-subtle">
-            {count.length} / {count.max.toLocaleString()}
-          </span>
-        )}
-      </div>
+      <label htmlFor={id} className={LABEL}>
+        {label}
+        {required && <Required />}
+        {optional && <Optional />}
+      </label>
       {children}
       {help && (
         <p id={helpId} className={HELP}>
           {help}
         </p>
       )}
-      <FieldError id={`${id}-e`}>{error}</FieldError>
+      {/** 오류 문구 왼쪽, 글자 수 오른쪽 한 줄 */}
+      {count ? (
+        <FieldFoot
+          value={{ length: count.length }}
+          max={count.max.toLocaleString()}
+          error={error}
+          errorId={`${id}-e`}
+        />
+      ) : (
+        <FieldError id={`${id}-e`}>{error}</FieldError>
+      )}
     </div>
   );
 }
