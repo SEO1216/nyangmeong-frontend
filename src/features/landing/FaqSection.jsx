@@ -52,7 +52,7 @@ export default function FaqSection() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative flex w-full scroll-mt-20 flex-col items-center justify-center overflow-hidden bg-white min-h-[calc(100dvh-5rem)] py-24 lg:min-h-[max(640px,calc(100dvh-5rem))] lg:py-32"
+      className="relative flex w-full scroll-mt-20 flex-col items-center justify-center overflow-hidden bg-white min-h-dvh snap-start py-24 lg:min-h-[max(640px,100dvh)] lg:py-32"
     >
       <SectionTitle
         label="FAQ"

@@ -1,7 +1,7 @@
 import { SearchX } from 'lucide-react';
 import EmptyResult from '@/components/EmptyResult';
-import LoadMore from '@/components/LoadMore';
-
+import ListPager from '@/components/ListPager';
+import { LIST_RAIL_COLS } from '@/constants/listLayout';
 import CareCard from './CareCard';
 import CareFilters from './CareFilters';
 import CareGuideRail from './CareGuideRail';
@@ -9,13 +9,16 @@ import CareGuideRail from './CareGuideRail';
 /**
  * 펫돌봄 목록: 왼쪽에 필터 · 건수와 내 글만 보기 · 카드 · 무한 스크롤, 오른쪽에 안내 레일
  * - [돌봄 요청 등록]은 오른쪽 레일 맨 위(action, CareListPage가 넘긴다). 탭과 모집중만 보기는 없다(모집중이 먼저 오도록 서버가 정렬)
- * - filters: { mine, region, dong, from, to, pet, size }, onChange(바뀐 값만), onReset, hasNext·isFetchingNext·onLoadMore(무한 스크롤)
+ * - filters: { mine, region, dong, from, to, pet, size }, onChange(바뀐 값만), onReset, 모바일은 hasNext·isFetchingNext·onLoadMore(무한 스크롤), 그 밖은 page·onPageChange(쪽 번호)
  */
 export default function CareList({
   posts,
   filters,
   onChange,
   onReset,
+  isMobile,
+  page,
+  onPageChange,
   hasNext,
   isFetchingNext,
   onLoadMore,
@@ -24,7 +27,9 @@ export default function CareList({
   const { content, totalElements } = posts;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_280px] items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-1">
+    <div
+      className={`grid ${LIST_RAIL_COLS} items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-1`}
+    >
       <div className="flex min-w-0 flex-col gap-5">
         <CareFilters filters={filters} onChange={onChange} onReset={onReset} />
 
@@ -37,8 +42,8 @@ export default function CareList({
         {content.length === 0 ? (
           <EmptyResult
             icon={<SearchX size={32} aria-hidden="true" />}
-            title="조건에 맞는 돌봄 요청이 없어요"
-            description="지역이나 날짜를 넓혀서 다시 찾아보세요"
+            title="검색 결과가 없어요"
+            description="검색어나 필터를 바꿔 다시 찾아보세요"
           >
             <button
               type="button"
@@ -51,17 +56,21 @@ export default function CareList({
         ) : (
           <ul className="flex flex-col gap-3">
             {content.map((item) => (
-              <li key={item.petPrtcRcrtSn}>
+              <li key={item.petPrtcRcrtSn} className="@container">
                 <CareCard post={item} />
               </li>
             ))}
           </ul>
         )}
 
-        <LoadMore
+        <ListPager
+          isMobile={isMobile}
           hasNext={hasNext}
-          isFetching={isFetchingNext}
-          onLoad={onLoadMore}
+          isFetchingNext={isFetchingNext}
+          onLoadMore={onLoadMore}
+          page={page}
+          totalPages={posts.totalPages}
+          onPageChange={onPageChange}
         />
       </div>
 

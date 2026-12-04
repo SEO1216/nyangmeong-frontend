@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, LogOut, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import userAvatar from '@/assets/user.svg';
@@ -11,10 +11,21 @@ import { GNB_MENUS } from './gnbMenus';
  * [전체 메뉴 drawer]
  * - 1100px 미만 헤더 햄버거로 열림 -> 회원 요약·메뉴·로그아웃
  * - 딤 클릭·ESC·메뉴 이동·화면 확대로 닫힘
+ * - 열고 닫을 때 오른쪽에서 미끄러짐(시안 .drawer-panel 0.25s). 메뉴 이동·로그아웃·화면 확대는 바로 닫음
+ * - 열린 동안 Tab·Shift+Tab은 drawer 안에서만 돈다
  */
 
 /** 헤더 햄버거가 사라지는 폭 */
 const WIDE_QUERY = '(width >= 1100px)';
+
+/** 동작 줄이기 설정 */
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** 닫는 전환이 끝나지 않을 때(탭 전환 등) 기다리는 최대 시간: 시안 0.25s + 여유 */
+const CLOSE_FALLBACK_MS = 400;
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** 2차 메뉴와 별개인 보조 메뉴 */
 const ETC_LINKS = [
@@ -33,16 +44,80 @@ export default function NavDrawer({ onClose, onLogout }) {
   const { data: summary } = useMemberSummary();
   const location = useLocation();
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
+  const isClosingRef = useRef(false);
+  const closeTimerRef = useRef(null);
+  const [isShown, setIsShown] = useState(false);
 
-  /** 열린 동안 포커스 이동·ESC·화면 확대 감지·배경 스크롤 잠금 */
+  /** 닫기 전환이 끝나면 한 번만 닫는다 */
+  const finishClose = useCallback(() => {
+    clearTimeout(closeTimerRef.current);
+    onClose();
+  }, [onClose]);
+
+  /** 닫기 버튼·딤·ESC: 미끄러져 나간 뒤 닫는다(동작 줄이기면 바로) */
+  const requestClose = useCallback(() => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+      onClose();
+      return;
+    }
+    setIsShown(false);
+    closeTimerRef.current = setTimeout(finishClose, CLOSE_FALLBACK_MS);
+  }, [onClose, finishClose]);
+
+  /** Tailwind 4 translate-x-*는 translate 속성을 바꾼다(transform도 받는다) */
+  const handleTransitionEnd = (event) => {
+    if (
+      isClosingRef.current &&
+      event.target === event.currentTarget &&
+      (event.propertyName === 'translate' || event.propertyName === 'transform')
+    ) {
+      finishClose();
+    }
+  };
+
+  /** 처음 그린 다음 프레임에 열린 상태로 바꿔 들어오는 전환을 보인다 */
+  useEffect(() => {
+    let innerFrame;
+    const outerFrame = requestAnimationFrame(() => {
+      innerFrame = requestAnimationFrame(() => setIsShown(true));
+    });
+    return () => {
+      cancelAnimationFrame(outerFrame);
+      cancelAnimationFrame(innerFrame);
+      clearTimeout(closeTimerRef.current);
+    };
+  }, []);
+
+  /** 열린 동안 포커스 이동·ESC·Tab 가두기·화면 확대 감지·배경 스크롤 잠금 */
   useEffect(() => {
     closeRef.current.focus();
     const wideQuery = window.matchMedia(WIDE_QUERY);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    /** Tab이 drawer 밖(뒤 화면)으로 나가지 않게 처음과 끝을 잇는다 */
+    const trapTab = (event) => {
+      const focusables = panelRef.current.querySelectorAll(FOCUSABLE);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      const isInside = panelRef.current.contains(active);
+      if (event.shiftKey && (active === first || !isInside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !isInside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') requestClose();
+      if (event.key === 'Tab') trapTab(event);
     };
     const handleWideChange = (event) => {
       if (event.matches) onClose();
@@ -54,7 +129,7 @@ export default function NavDrawer({ onClose, onLogout }) {
       document.removeEventListener('keydown', handleKeyDown);
       wideQuery.removeEventListener('change', handleWideChange);
     };
-  }, [onClose]);
+  }, [onClose, requestClose]);
 
   /** 쿼리스트링까지 같은 메뉴만 현재 화면으로 표시(플레이스 탭 구분) */
   const getCurrent = (to) =>
@@ -66,15 +141,17 @@ export default function NavDrawer({ onClose, onLogout }) {
   return (
     <div id="nav-drawer" className="fixed inset-0 z-50">
       <div
-        className="absolute inset-0 bg-dim/45"
+        className={`absolute inset-0 bg-dim/45 transition-opacity duration-[250ms] ease-[ease] motion-reduce:transition-none ${isShown ? 'opacity-100' : 'opacity-0'}`}
         aria-hidden="true"
-        onClick={onClose}
+        onClick={requestClose}
       />
       <nav
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="전체 메뉴"
-        className="absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-hidden bg-white shadow-lg max-[760px]:w-full"
+        className={`absolute inset-y-0 right-0 flex w-[min(360px,88vw)] flex-col overflow-hidden bg-white shadow-lg transition-transform duration-[250ms] ease-[ease] motion-reduce:transition-none max-[760px]:w-full ${isShown ? 'translate-x-0' : 'translate-x-full'}`}
+        onTransitionEnd={handleTransitionEnd}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pl-8 pr-3">
           <b className="text-lg font-bold text-ink">전체 메뉴</b>
@@ -83,7 +160,7 @@ export default function NavDrawer({ onClose, onLogout }) {
             type="button"
             aria-label="메뉴 닫기"
             className="grid size-8 place-items-center rounded-full text-ink-2 hover:bg-surface-3 max-[760px]:size-11"
-            onClick={onClose}
+            onClick={requestClose}
           >
             <X size={24} />
           </button>

@@ -1,0 +1,3119 @@
+[
+  {
+    "tool": "accept_caregiver_invitation",
+    "label": "공동양육 초대 수락",
+    "verb": "수락",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/caregiver-invitations/{jntBrupInvtnSn}/accept"
+    },
+    "params": {
+      "jntBrupInvtnSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "petSns": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "cancel_care_completion",
+    "label": "케어 완료 취소",
+    "verb": "취소",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/care-completions/{careCmptnHstrySn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careCmptnHstrySn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "cancel_caregiver_invitation",
+    "label": "공동양육 초대 취소",
+    "verb": "진행",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/caregiver-invitations/{jntBrupInvtnSn}/cancel"
+    },
+    "params": {
+      "jntBrupInvtnSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "cancel_last_dose",
+    "label": "마지막 투약 취소",
+    "verb": "취소",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/care-items/{careArtclSn}/today-completion/last"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_care_item",
+    "label": "케어 항목 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/care-items/{careArtclSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_caregiver_invitation",
+    "label": "공동양육 초대 삭제",
+    "domain": "pet",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/caregiver-invitations/{jntBrupInvtnSn}"
+    },
+    "params": {
+      "jntBrupInvtnSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_checkup",
+    "label": "검진기록 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/checkups/{ckupRcdSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_daily_health_record",
+    "label": "건강 일지 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/daily-health-records/{dailyHlthRcdSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "dailyHlthRcdSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_etc_inspection",
+    "label": "기타검사 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/etc-inspections/{etcInspSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "etcInspSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_expense",
+    "label": "지출 삭제",
+    "domain": "expense",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/expenses/{expndSn}"
+    },
+    "params": {
+      "expndSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_expenses",
+    "label": "지출 여러 건 삭제",
+    "domain": "expense",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/expenses"
+    },
+    "params": {
+      "expndSn": {
+        "in": "query",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_expenses_by_condition",
+    "label": "지출 조건 삭제",
+    "verb": "삭제",
+    "domain": "expense",
+    "call": {
+      "method": "POST",
+      "path": "/api/expenses/bulk-delete"
+    },
+    "params": {
+      "expectedCnt": {
+        "in": "body",
+        "type": "int",
+        "required": true,
+        "min": 1
+      },
+      "startYmd": {
+        "in": "body",
+        "type": "date"
+      },
+      "endYmd": {
+        "in": "body",
+        "type": "date"
+      },
+      "petSn": {
+        "in": "body",
+        "type": "long"
+      },
+      "common": {
+        "in": "body",
+        "type": "boolean"
+      },
+      "expndClsfCd": {
+        "in": "body",
+        "type": "code",
+        "group": "MYPG05",
+        "codes": [
+          {
+            "cd": "MYPC0012",
+            "nm": "병원"
+          },
+          {
+            "cd": "MYPC0013",
+            "nm": "사료"
+          },
+          {
+            "cd": "MYPC0014",
+            "nm": "간식"
+          },
+          {
+            "cd": "MYPC0015",
+            "nm": "용품"
+          },
+          {
+            "cd": "MYPC0016",
+            "nm": "미용"
+          },
+          {
+            "cd": "MYPC0017",
+            "nm": "돌봄"
+          },
+          {
+            "cd": "MYPC0018",
+            "nm": "기타"
+          }
+        ]
+      },
+      "excludeExpndSn": {
+        "in": "body",
+        "type": "array",
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_observation_cycle",
+    "label": "관찰 기록 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/observation-cycles/{obsrvCyclSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "obsrvCyclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_pet",
+    "label": "반려동물 삭제",
+    "domain": "pet",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_place_bookmark",
+    "label": "즐겨찾기 삭제",
+    "domain": "place",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/place-bookmarks/{plcBkmkSn}"
+    },
+    "params": {
+      "plcBkmkSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_prescription",
+    "label": "처방약 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/prescriptions/{prscSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "prscSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_repeat_prevention",
+    "label": "반복 예방 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/repeat-preventions/{reptPrvntMngSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "reptPrvntMngSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "delete_schedule",
+    "label": "일정 삭제",
+    "domain": "health",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/care-schedules/{schdlSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "schdlSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_care_completion",
+    "label": "케어 완료 체크",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/care-completions"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_care_item",
+    "label": "케어 항목 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/care-items"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 40
+      },
+      "rprsIconId": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 20
+      },
+      "careZoneCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG13",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0036",
+            "nm": "일상관리"
+          },
+          {
+            "cd": "HLTC0037",
+            "nm": "정기관리"
+          }
+        ]
+      },
+      "careCycleCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG15",
+        "codes": [
+          {
+            "cd": "HLTC0038",
+            "nm": "1주"
+          },
+          {
+            "cd": "HLTC0039",
+            "nm": "2주"
+          },
+          {
+            "cd": "HLTC0040",
+            "nm": "한달"
+          },
+          {
+            "cd": "HLTC0041",
+            "nm": "1년"
+          },
+          {
+            "cd": "HLTC0042",
+            "nm": "직접입력"
+          }
+        ]
+      },
+      "cycleDrctInptDayCnt": {
+        "in": "body",
+        "type": "int",
+        "min": 1,
+        "max": 365
+      },
+      "lastCmptnYmd": {
+        "in": "body",
+        "type": "date"
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "careCycleCd",
+          "when": "careZoneCd",
+          "equals": "HLTC0037"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "cycleDrctInptDayCnt",
+          "when": "careCycleCd",
+          "equals": "HLTC0042"
+        }
+      }
+    ]
+  },
+  {
+    "tool": "draft_care_item_update",
+    "label": "케어 항목 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/care-items/{careArtclSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "careArtclNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "rprsIconId": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 20
+      },
+      "careZoneCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG13",
+        "codes": [
+          {
+            "cd": "HLTC0036",
+            "nm": "일상관리"
+          },
+          {
+            "cd": "HLTC0037",
+            "nm": "정기관리"
+          }
+        ]
+      },
+      "careCycleCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG15",
+        "codes": [
+          {
+            "cd": "HLTC0038",
+            "nm": "1주"
+          },
+          {
+            "cd": "HLTC0039",
+            "nm": "2주"
+          },
+          {
+            "cd": "HLTC0040",
+            "nm": "한달"
+          },
+          {
+            "cd": "HLTC0041",
+            "nm": "1년"
+          },
+          {
+            "cd": "HLTC0042",
+            "nm": "직접입력"
+          }
+        ]
+      },
+      "cycleDrctInptDayCnt": {
+        "in": "body",
+        "type": "int",
+        "min": 1,
+        "max": 365
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "cycleDrctInptDayCnt",
+          "when": "careCycleCd",
+          "equals": "HLTC0042"
+        }
+      }
+    ]
+  },
+  {
+    "tool": "draft_caregiver_invitation",
+    "label": "공동양육 초대 보내기",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/caregiver-invitations"
+    },
+    "params": {
+      "invtnTrgtEml": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 254
+      },
+      "petSns": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_checkup",
+    "label": "검진기록 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/checkups"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 80
+      },
+      "ckupTypeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG01",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0001",
+            "nm": "정기검진"
+          },
+          {
+            "cd": "HLTC0002",
+            "nm": "예방접종"
+          },
+          {
+            "cd": "HLTC0003",
+            "nm": "질병진료"
+          },
+          {
+            "cd": "HLTC0004",
+            "nm": "검사"
+          },
+          {
+            "cd": "HLTC0005",
+            "nm": "기타진료"
+          }
+        ]
+      },
+      "ckupCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "ckupMemoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      },
+      "schdlSn": {
+        "in": "body",
+        "type": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_checkup_update",
+    "label": "검진기록 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/checkups/{ckupRcdSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      },
+      "ckupTypeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG01",
+        "codes": [
+          {
+            "cd": "HLTC0001",
+            "nm": "정기검진"
+          },
+          {
+            "cd": "HLTC0002",
+            "nm": "예방접종"
+          },
+          {
+            "cd": "HLTC0003",
+            "nm": "질병진료"
+          },
+          {
+            "cd": "HLTC0004",
+            "nm": "검사"
+          },
+          {
+            "cd": "HLTC0005",
+            "nm": "기타진료"
+          }
+        ]
+      },
+      "ckupCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "ckupMemoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_daily_health_record",
+    "label": "건강 일지 기록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/daily-health-records"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "dailyRcdIdctCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG09",
+        "required": true,
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0014",
+            "nm": "체중"
+          },
+          {
+            "cd": "HLTC0015",
+            "nm": "식사량"
+          },
+          {
+            "cd": "HLTC0016",
+            "nm": "음수량"
+          },
+          {
+            "cd": "HLTC0017",
+            "nm": "배변상태"
+          },
+          {
+            "cd": "HLTC0018",
+            "nm": "산책"
+          }
+        ]
+      },
+      "rcdDt": {
+        "in": "body",
+        "type": "datetime",
+        "required": true
+      },
+      "rcdNvl": {
+        "in": "body",
+        "type": "decimal",
+        "precision": 7,
+        "scale": 2
+      },
+      "crsdSttsCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG10",
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0019",
+            "nm": "정상"
+          },
+          {
+            "cd": "HLTC0020",
+            "nm": "딱딱함"
+          },
+          {
+            "cd": "HLTC0021",
+            "nm": "무름"
+          },
+          {
+            "cd": "HLTC0022",
+            "nm": "설사"
+          },
+          {
+            "cd": "HLTC0023",
+            "nm": "변비"
+          }
+        ]
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "crsdSttsCd",
+          "when": "dailyRcdIdctCd",
+          "equals": "HLTC0017"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "rcdNvl",
+          "when": "dailyRcdIdctCd",
+          "equals": "HLTC0014"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "rcdNvl",
+          "when": "dailyRcdIdctCd",
+          "equals": "HLTC0015"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "rcdNvl",
+          "when": "dailyRcdIdctCd",
+          "equals": "HLTC0016"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "rcdNvl",
+          "when": "dailyRcdIdctCd",
+          "equals": "HLTC0018"
+        }
+      }
+    ]
+  },
+  {
+    "tool": "draft_daily_health_record_update",
+    "label": "건강 일지 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/daily-health-records/{dailyHlthRcdSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "dailyHlthRcdSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "rcdDt": {
+        "in": "body",
+        "type": "datetime"
+      },
+      "rcdNvl": {
+        "in": "body",
+        "type": "decimal",
+        "precision": 7,
+        "scale": 2
+      },
+      "crsdSttsCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG10",
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0019",
+            "nm": "정상"
+          },
+          {
+            "cd": "HLTC0020",
+            "nm": "딱딱함"
+          },
+          {
+            "cd": "HLTC0021",
+            "nm": "무름"
+          },
+          {
+            "cd": "HLTC0022",
+            "nm": "설사"
+          },
+          {
+            "cd": "HLTC0023",
+            "nm": "변비"
+          }
+        ]
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_equipped_items",
+    "label": "아이템 장착",
+    "domain": "pet",
+    "call": {
+      "method": "PUT",
+      "path": "/api/pixel-characters/{pixelCharSn}/equipped-items"
+    },
+    "params": {
+      "pixelCharSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "hldItemSns": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_etc_inspection",
+    "label": "기타검사 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/etc-inspections"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      },
+      "inspNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 100
+      },
+      "inspRsltCn": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 500
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_etc_inspection_update",
+    "label": "기타검사 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/etc-inspections/{etcInspSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "etcInspSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "inspNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 100
+      },
+      "inspRsltCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_expense",
+    "label": "지출 등록",
+    "domain": "expense",
+    "call": {
+      "method": "POST",
+      "path": "/api/expenses"
+    },
+    "params": {
+      "expndYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "expndClsfCd": {
+        "in": "body",
+        "type": "code",
+        "group": "MYPG05",
+        "required": true,
+        "codes": [
+          {
+            "cd": "MYPC0012",
+            "nm": "병원"
+          },
+          {
+            "cd": "MYPC0013",
+            "nm": "사료"
+          },
+          {
+            "cd": "MYPC0014",
+            "nm": "간식"
+          },
+          {
+            "cd": "MYPC0015",
+            "nm": "용품"
+          },
+          {
+            "cd": "MYPC0016",
+            "nm": "미용"
+          },
+          {
+            "cd": "MYPC0017",
+            "nm": "돌봄"
+          },
+          {
+            "cd": "MYPC0018",
+            "nm": "기타"
+          }
+        ]
+      },
+      "dtlMttr": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "expndPlcusNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      },
+      "recptSn": {
+        "in": "body",
+        "type": "long"
+      },
+      "expndInptMthCd": {
+        "in": "body",
+        "type": "code",
+        "group": "MYPG06",
+        "required": true,
+        "codes": [
+          {
+            "cd": "MYPC0019",
+            "nm": "직접입력"
+          },
+          {
+            "cd": "MYPC0020",
+            "nm": "OCR"
+          }
+        ]
+      },
+      "lines": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "items": {
+          "petSn": {
+            "type": "long"
+          },
+          "expndAmt": {
+            "type": "long",
+            "required": true,
+            "min": 1,
+            "max": 9999999999999
+          },
+          "idmptDmndId": {
+            "type": "string",
+            "maxLength": 100,
+            "generated": "uuid"
+          }
+        }
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_expense_limit",
+    "label": "월 지출 한도 설정",
+    "domain": "expense",
+    "call": {
+      "method": "PUT",
+      "path": "/api/members/me/expense-limit"
+    },
+    "params": {
+      "mmExpndLimAmt": {
+        "in": "body",
+        "type": "long",
+        "required": true,
+        "min": 1,
+        "max": 9999999999999
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_expense_update",
+    "label": "지출 수정",
+    "domain": "expense",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/expenses/{expndSn}"
+    },
+    "params": {
+      "expndSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "expndYmd": {
+        "in": "body",
+        "type": "date"
+      },
+      "expndClsfCd": {
+        "in": "body",
+        "type": "code",
+        "group": "MYPG05",
+        "codes": [
+          {
+            "cd": "MYPC0012",
+            "nm": "병원"
+          },
+          {
+            "cd": "MYPC0013",
+            "nm": "사료"
+          },
+          {
+            "cd": "MYPC0014",
+            "nm": "간식"
+          },
+          {
+            "cd": "MYPC0015",
+            "nm": "용품"
+          },
+          {
+            "cd": "MYPC0016",
+            "nm": "미용"
+          },
+          {
+            "cd": "MYPC0017",
+            "nm": "돌봄"
+          },
+          {
+            "cd": "MYPC0018",
+            "nm": "기타"
+          }
+        ]
+      },
+      "petSn": {
+        "in": "body",
+        "type": "long"
+      },
+      "common": {
+        "in": "body",
+        "type": "boolean"
+      },
+      "expndAmt": {
+        "in": "body",
+        "type": "long",
+        "min": 1,
+        "max": 9999999999999
+      },
+      "dtlMttr": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "expndPlcusNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_inspection_value_update",
+    "label": "검사 수치 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/inspection-values/{inspNvlSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "inspNvlSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "rsltNvl": {
+        "in": "body",
+        "type": "decimal",
+        "min": 0,
+        "precision": 9,
+        "scale": 2
+      },
+      "unitNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 20
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_inspection_values",
+    "label": "검사 수치 저장",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/inspection-values"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      },
+      "values": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "items": {
+          "inspArtclCd": {
+            "type": "code",
+            "group": "HLTG12",
+            "maxLength": 8,
+            "codes": [
+              {
+                "cd": "HLTC0024",
+                "nm": "WBC"
+              },
+              {
+                "cd": "HLTC0025",
+                "nm": "RBC"
+              },
+              {
+                "cd": "HLTC0026",
+                "nm": "HGB"
+              },
+              {
+                "cd": "HLTC0027",
+                "nm": "HCT"
+              },
+              {
+                "cd": "HLTC0028",
+                "nm": "PLT"
+              },
+              {
+                "cd": "HLTC0029",
+                "nm": "BUN"
+              },
+              {
+                "cd": "HLTC0030",
+                "nm": "CREA"
+              },
+              {
+                "cd": "HLTC0031",
+                "nm": "ALT"
+              },
+              {
+                "cd": "HLTC0032",
+                "nm": "AST"
+              },
+              {
+                "cd": "HLTC0033",
+                "nm": "ALP"
+              },
+              {
+                "cd": "HLTC0034",
+                "nm": "GLU"
+              },
+              {
+                "cd": "HLTC0078",
+                "nm": "SDMA"
+              },
+              {
+                "cd": "HLTC0035",
+                "nm": "직접입력"
+              }
+            ]
+          },
+          "inspArtclDrctInptNm": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "rsltNvl": {
+            "type": "decimal",
+            "required": true,
+            "min": 0,
+            "precision": 9,
+            "scale": 2
+          },
+          "unitNm": {
+            "type": "string",
+            "required": true,
+            "maxLength": 20
+          },
+          "refLlmtNvl": {
+            "type": "decimal",
+            "min": 0,
+            "precision": 9,
+            "scale": 2
+          },
+          "refUplmtNvl": {
+            "type": "decimal",
+            "min": 0,
+            "precision": 9,
+            "scale": 2
+          },
+          "memoCn": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_item_purchase",
+    "label": "아이템 구매",
+    "verb": "구매",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/pixel-characters/{pixelCharSn}/held-items"
+    },
+    "params": {
+      "pixelCharSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "idmptDmndId": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 100,
+        "generated": "uuid"
+      },
+      "itemSns": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "itemType": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_member_nickname_update",
+    "label": "닉네임 수정",
+    "domain": "member",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/members/me/nickname"
+    },
+    "params": {
+      "mbrNcnm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 10,
+        "pattern": "^[가-힣A-Za-z0-9]*$"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_member_profile_update",
+    "label": "프로필 사진 수정",
+    "domain": "member",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/members/me",
+      "contentType": "multipart/form-data"
+    },
+    "params": {
+      "profilePhoto": {
+        "in": "body",
+        "type": "file"
+      },
+      "profilePhotoReset": {
+        "in": "body",
+        "type": "boolean"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_notification_settings",
+    "label": "알림 설정 변경",
+    "verb": "변경",
+    "domain": "notification",
+    "call": {
+      "method": "PUT",
+      "path": "/api/members/me/notification-settings"
+    },
+    "params": {
+      "emlNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "inappNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "careSchdlNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "leadTimes": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "itemType": "string",
+        "values": [
+          "TODAY",
+          "D1",
+          "D3",
+          "D7"
+        ]
+      },
+      "mtchDlngNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "cmntNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "lostExpryNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "expndLimNotiRcptnYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_observation_cycle",
+    "label": "관찰 기록 추가",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/observation-cycles",
+      "contentType": "multipart/form-data"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "obsrvArtclSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      },
+      "file": {
+        "in": "body",
+        "type": "file",
+        "required": true
+      },
+      "obsrvDt": {
+        "in": "body",
+        "type": "datetime",
+        "required": true
+      },
+      "obsrvSz": {
+        "in": "body",
+        "type": "decimal",
+        "precision": 7,
+        "scale": 2
+      },
+      "obsrvChgCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG17",
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0052",
+            "nm": "작아짐"
+          },
+          {
+            "cd": "HLTC0053",
+            "nm": "그대로"
+          },
+          {
+            "cd": "HLTC0054",
+            "nm": "커짐"
+          }
+        ]
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_observation_cycle_update",
+    "label": "관찰 기록 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/observation-cycles/{obsrvCyclSn}",
+      "contentType": "multipart/form-data"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "obsrvCyclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "file": {
+        "in": "body",
+        "type": "file"
+      },
+      "obsrvDt": {
+        "in": "body",
+        "type": "datetime"
+      },
+      "obsrvSz": {
+        "in": "body",
+        "type": "decimal",
+        "precision": 7,
+        "scale": 2
+      },
+      "obsrvChgCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG17",
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0052",
+            "nm": "작아짐"
+          },
+          {
+            "cd": "HLTC0053",
+            "nm": "그대로"
+          },
+          {
+            "cd": "HLTC0054",
+            "nm": "커짐"
+          }
+        ]
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_observation_item",
+    "label": "관찰 항목 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/observation-items",
+      "contentType": "multipart/form-data"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "obsrvArtclNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 40
+      },
+      "obsrvRegnCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG16",
+        "required": true,
+        "maxLength": 8,
+        "codes": [
+          {
+            "cd": "HLTC0043",
+            "nm": "머리"
+          },
+          {
+            "cd": "HLTC0044",
+            "nm": "얼굴"
+          },
+          {
+            "cd": "HLTC0045",
+            "nm": "목"
+          },
+          {
+            "cd": "HLTC0046",
+            "nm": "등"
+          },
+          {
+            "cd": "HLTC0047",
+            "nm": "배"
+          },
+          {
+            "cd": "HLTC0048",
+            "nm": "앞다리"
+          },
+          {
+            "cd": "HLTC0049",
+            "nm": "뒷다리"
+          },
+          {
+            "cd": "HLTC0050",
+            "nm": "꼬리"
+          },
+          {
+            "cd": "HLTC0051",
+            "nm": "기타"
+          }
+        ]
+      },
+      "obsrvRegnDtlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "file": {
+        "in": "body",
+        "type": "file",
+        "required": true
+      },
+      "obsrvDt": {
+        "in": "body",
+        "type": "datetime",
+        "required": true
+      },
+      "obsrvSz": {
+        "in": "body",
+        "type": "decimal",
+        "precision": 7,
+        "scale": 2
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_pet",
+    "label": "반려동물 등록",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets"
+    },
+    "params": {
+      "petNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 20
+      },
+      "petSeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG01",
+        "required": true,
+        "codes": [
+          {
+            "cd": "PETC0001",
+            "nm": "강아지"
+          },
+          {
+            "cd": "PETC0002",
+            "nm": "고양이"
+          }
+        ]
+      },
+      "vrtySn": {
+        "in": "body",
+        "type": "long"
+      },
+      "vrtyDrctInptNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "petBrdt": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "chipNo": {
+        "in": "body",
+        "type": "string",
+        "pattern": "^([0-9]{12}|[0-9]{15})?$"
+      },
+      "petGndrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG02",
+        "required": true,
+        "codes": [
+          {
+            "cd": "PETC0003",
+            "nm": "수컷"
+          },
+          {
+            "cd": "PETC0004",
+            "nm": "암컷"
+          }
+        ]
+      },
+      "nutrYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "petBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "required": true,
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "goalBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "minBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "maxBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "bdwgRngDrctInptYn": {
+        "in": "body",
+        "type": "string",
+        "pattern": "^[YN]$"
+      },
+      "colrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG03",
+        "required": true,
+        "codes": [
+          {
+            "cd": "PETC0005",
+            "nm": "검정"
+          },
+          {
+            "cd": "PETC0006",
+            "nm": "흰색"
+          },
+          {
+            "cd": "PETC0007",
+            "nm": "갈색"
+          },
+          {
+            "cd": "PETC0008",
+            "nm": "크림"
+          },
+          {
+            "cd": "PETC0009",
+            "nm": "회색"
+          },
+          {
+            "cd": "PETC0010",
+            "nm": "블랙탄"
+          },
+          {
+            "cd": "PETC0012",
+            "nm": "브린들"
+          },
+          {
+            "cd": "PETC0013",
+            "nm": "삼색"
+          },
+          {
+            "cd": "PETC0014",
+            "nm": "고등어"
+          },
+          {
+            "cd": "PETC0015",
+            "nm": "치즈"
+          },
+          {
+            "cd": "PETC0016",
+            "nm": "턱시도"
+          },
+          {
+            "cd": "PETC0028",
+            "nm": "황색"
+          },
+          {
+            "cd": "PETC0029",
+            "nm": "파티"
+          },
+          {
+            "cd": "PETC0030",
+            "nm": "세이블"
+          },
+          {
+            "cd": "PETC0031",
+            "nm": "멀"
+          },
+          {
+            "cd": "PETC0032",
+            "nm": "젖소"
+          },
+          {
+            "cd": "PETC0033",
+            "nm": "카오스"
+          },
+          {
+            "cd": "PETC0034",
+            "nm": "포인트"
+          },
+          {
+            "cd": "PETC0017",
+            "nm": "직접 입력"
+          }
+        ]
+      },
+      "colrDrctInptNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 20
+      },
+      "chrcCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "algyCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "dssCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "colrDrctInptNm",
+          "when": "colrCd",
+          "equals": "PETC0017"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "minBdwg",
+          "when": "bdwgRngDrctInptYn",
+          "equals": "Y"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "maxBdwg",
+          "when": "bdwgRngDrctInptYn",
+          "equals": "Y"
+        }
+      },
+      {
+        "oneOf": [
+          "vrtySn",
+          "vrtyDrctInptNm"
+        ]
+      }
+    ]
+  },
+  {
+    "tool": "draft_pet_update",
+    "label": "반려동물 정보 수정",
+    "domain": "pet",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "petNm": {
+        "in": "body",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20
+      },
+      "petSeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG01",
+        "minLength": 1,
+        "codes": [
+          {
+            "cd": "PETC0001",
+            "nm": "강아지"
+          },
+          {
+            "cd": "PETC0002",
+            "nm": "고양이"
+          }
+        ]
+      },
+      "vrtySn": {
+        "in": "body",
+        "type": "long"
+      },
+      "vrtyDrctInptNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "petBrdt": {
+        "in": "body",
+        "type": "date"
+      },
+      "chipNo": {
+        "in": "body",
+        "type": "string",
+        "pattern": "^([0-9]{12}|[0-9]{15})?$"
+      },
+      "petGndrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG02",
+        "minLength": 1,
+        "codes": [
+          {
+            "cd": "PETC0003",
+            "nm": "수컷"
+          },
+          {
+            "cd": "PETC0004",
+            "nm": "암컷"
+          }
+        ]
+      },
+      "nutrYn": {
+        "in": "body",
+        "type": "boolean"
+      },
+      "petBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "goalBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "minBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "maxBdwg": {
+        "in": "body",
+        "type": "decimal",
+        "max": 200,
+        "positive": true,
+        "precision": 5,
+        "scale": 2
+      },
+      "bdwgRngDrctInptYn": {
+        "in": "body",
+        "type": "string",
+        "pattern": "^[YN]$"
+      },
+      "colrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "PETG03",
+        "minLength": 1,
+        "codes": [
+          {
+            "cd": "PETC0005",
+            "nm": "검정"
+          },
+          {
+            "cd": "PETC0006",
+            "nm": "흰색"
+          },
+          {
+            "cd": "PETC0007",
+            "nm": "갈색"
+          },
+          {
+            "cd": "PETC0008",
+            "nm": "크림"
+          },
+          {
+            "cd": "PETC0009",
+            "nm": "회색"
+          },
+          {
+            "cd": "PETC0010",
+            "nm": "블랙탄"
+          },
+          {
+            "cd": "PETC0012",
+            "nm": "브린들"
+          },
+          {
+            "cd": "PETC0013",
+            "nm": "삼색"
+          },
+          {
+            "cd": "PETC0014",
+            "nm": "고등어"
+          },
+          {
+            "cd": "PETC0015",
+            "nm": "치즈"
+          },
+          {
+            "cd": "PETC0016",
+            "nm": "턱시도"
+          },
+          {
+            "cd": "PETC0028",
+            "nm": "황색"
+          },
+          {
+            "cd": "PETC0029",
+            "nm": "파티"
+          },
+          {
+            "cd": "PETC0030",
+            "nm": "세이블"
+          },
+          {
+            "cd": "PETC0031",
+            "nm": "멀"
+          },
+          {
+            "cd": "PETC0032",
+            "nm": "젖소"
+          },
+          {
+            "cd": "PETC0033",
+            "nm": "카오스"
+          },
+          {
+            "cd": "PETC0034",
+            "nm": "포인트"
+          },
+          {
+            "cd": "PETC0017",
+            "nm": "직접 입력"
+          }
+        ]
+      },
+      "colrDrctInptNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 20
+      },
+      "chrcCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "algyCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "dssCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 1000
+      },
+      "goalBdwgReset": {
+        "in": "body",
+        "type": "boolean"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_place_bookmark",
+    "label": "장소 즐겨찾기",
+    "domain": "place",
+    "call": {
+      "method": "POST",
+      "path": "/api/place-bookmarks"
+    },
+    "params": {
+      "plcSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_prescription",
+    "label": "처방약 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/prescriptions"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      },
+      "mdcnNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 40
+      },
+      "mdcnBgngYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "mdcnEndYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "dayMdcnNmtm": {
+        "in": "body",
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "max": 9999
+      },
+      "prscSttsCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG06",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0010",
+            "nm": "복용중"
+          },
+          {
+            "cd": "HLTC0011",
+            "nm": "종료"
+          }
+        ]
+      },
+      "careRfltYn": {
+        "in": "body",
+        "type": "boolean"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_prescription_update",
+    "label": "처방약 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/prescriptions/{prscSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "prscSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "mdcnNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "mdcnBgngYmd": {
+        "in": "body",
+        "type": "date"
+      },
+      "mdcnEndYmd": {
+        "in": "body",
+        "type": "date"
+      },
+      "dayMdcnNmtm": {
+        "in": "body",
+        "type": "int",
+        "min": 1,
+        "max": 9999
+      },
+      "prscSttsCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG06",
+        "codes": [
+          {
+            "cd": "HLTC0010",
+            "nm": "복용중"
+          },
+          {
+            "cd": "HLTC0011",
+            "nm": "종료"
+          }
+        ]
+      },
+      "careRfltYn": {
+        "in": "body",
+        "type": "boolean"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_receipt_checkup",
+    "label": "영수증 검진기록 등록",
+    "domain": "expense",
+    "call": {
+      "method": "POST",
+      "path": "/api/receipts/{recptSn}/checkups"
+    },
+    "params": {
+      "recptSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "petSn": {
+        "in": "query",
+        "type": "long",
+        "required": true
+      },
+      "idmptDmndId": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 100,
+        "generated": "uuid"
+      },
+      "ckupYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 80
+      },
+      "ckupTypeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG01",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0001",
+            "nm": "정기검진"
+          },
+          {
+            "cd": "HLTC0002",
+            "nm": "예방접종"
+          },
+          {
+            "cd": "HLTC0003",
+            "nm": "질병진료"
+          },
+          {
+            "cd": "HLTC0004",
+            "nm": "검사"
+          },
+          {
+            "cd": "HLTC0005",
+            "nm": "기타진료"
+          }
+        ]
+      },
+      "ckupCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "ckupMemoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 200
+      },
+      "schdlSn": {
+        "in": "body",
+        "type": "long"
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_receipt_save",
+    "label": "영수증 저장",
+    "verb": "저장",
+    "domain": "expense",
+    "call": {
+      "method": "POST",
+      "path": "/api/receipts/{recptSn}/save"
+    },
+    "params": {
+      "recptSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "idmptDmndId": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 100,
+        "generated": "uuid"
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "maxLength": 50
+      },
+      "ckupYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      },
+      "expndPlcusNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      },
+      "pets": {
+        "in": "body",
+        "type": "array",
+        "required": true,
+        "minItems": 1,
+        "items": {
+          "petSn": {
+            "type": "long",
+            "required": true
+          },
+          "ckupTypeCd": {
+            "type": "code",
+            "group": "HLTG01",
+            "required": true,
+            "pattern": "HLTC000[1-5]",
+            "codes": [
+              {
+                "cd": "HLTC0001",
+                "nm": "정기검진"
+              },
+              {
+                "cd": "HLTC0002",
+                "nm": "예방접종"
+              },
+              {
+                "cd": "HLTC0003",
+                "nm": "질병진료"
+              },
+              {
+                "cd": "HLTC0004",
+                "nm": "검사"
+              },
+              {
+                "cd": "HLTC0005",
+                "nm": "기타진료"
+              }
+            ]
+          },
+          "ckupCn": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "ckupMemoCn": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "amt": {
+            "type": "long"
+          },
+          "expenseYn": {
+            "type": "boolean"
+          },
+          "schdlSn": {
+            "type": "long"
+          },
+          "drugs": {
+            "type": "array",
+            "items": {
+              "mdcnNm": {
+                "type": "string",
+                "required": true,
+                "maxLength": 40
+              },
+              "mdcnBgngYmd": {
+                "type": "date",
+                "required": true
+              },
+              "mdcnEndYmd": {
+                "type": "date",
+                "required": true
+              },
+              "dayMdcnNmtm": {
+                "type": "int",
+                "required": true,
+                "positive": true
+              },
+              "prscSttsCd": {
+                "type": "code",
+                "group": "HLTG06",
+                "required": true,
+                "pattern": "HLTC001[01]",
+                "codes": [
+                  {
+                    "cd": "HLTC0010",
+                    "nm": "복용중"
+                  },
+                  {
+                    "cd": "HLTC0011",
+                    "nm": "종료"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "draft_repeat_prevention",
+    "label": "반복 예방 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/repeat-preventions"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "ckupRcdSn": {
+        "in": "body",
+        "type": "long",
+        "required": true
+      },
+      "reptPrvntArtclCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG07",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0012",
+            "nm": "심장사상충 예방"
+          },
+          {
+            "cd": "HLTC0013",
+            "nm": "구충제"
+          }
+        ]
+      },
+      "reptCycleCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG15",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0038",
+            "nm": "1주"
+          },
+          {
+            "cd": "HLTC0039",
+            "nm": "2주"
+          },
+          {
+            "cd": "HLTC0040",
+            "nm": "한달"
+          },
+          {
+            "cd": "HLTC0041",
+            "nm": "1년"
+          },
+          {
+            "cd": "HLTC0042",
+            "nm": "직접입력"
+          }
+        ]
+      },
+      "cycleDrctInptDayCnt": {
+        "in": "body",
+        "type": "int",
+        "min": 1,
+        "max": 365
+      },
+      "bgngYmd": {
+        "in": "body",
+        "type": "date",
+        "required": true
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "cycleDrctInptDayCnt",
+          "when": "reptCycleCd",
+          "equals": "HLTC0042"
+        }
+      }
+    ]
+  },
+  {
+    "tool": "draft_schedule",
+    "label": "일정 등록",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/care-schedules"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "schdlKndCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG19",
+        "required": true,
+        "codes": [
+          {
+            "cd": "HLTC0057",
+            "nm": "병원"
+          },
+          {
+            "cd": "HLTC0058",
+            "nm": "미용·목욕"
+          },
+          {
+            "cd": "HLTC0059",
+            "nm": "케어·투약"
+          },
+          {
+            "cd": "HLTC0060",
+            "nm": "기타"
+          }
+        ]
+      },
+      "schdlDt": {
+        "in": "body",
+        "type": "datetime",
+        "required": true
+      },
+      "hrInptYn": {
+        "in": "body",
+        "type": "boolean",
+        "required": true
+      },
+      "ckupTypeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG01",
+        "codes": [
+          {
+            "cd": "HLTC0001",
+            "nm": "정기검진"
+          },
+          {
+            "cd": "HLTC0002",
+            "nm": "예방접종"
+          },
+          {
+            "cd": "HLTC0003",
+            "nm": "질병진료"
+          },
+          {
+            "cd": "HLTC0004",
+            "nm": "검사"
+          },
+          {
+            "cd": "HLTC0005",
+            "nm": "기타진료"
+          }
+        ]
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      },
+      "schdlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "cldrBadgeColrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG21",
+        "codes": [
+          {
+            "cd": "HLTC0079",
+            "nm": "보라"
+          },
+          {
+            "cd": "HLTC0080",
+            "nm": "초록"
+          },
+          {
+            "cd": "HLTC0081",
+            "nm": "빨강"
+          },
+          {
+            "cd": "HLTC0082",
+            "nm": "파랑"
+          },
+          {
+            "cd": "HLTC0083",
+            "nm": "회색"
+          }
+        ]
+      },
+      "schdlSrcCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG22",
+        "codes": [
+          {
+            "cd": "HLTC0065",
+            "nm": "직접 등록"
+          },
+          {
+            "cd": "HLTC0066",
+            "nm": "검진기록 연동"
+          },
+          {
+            "cd": "HLTC0067",
+            "nm": "AI 생성"
+          }
+        ]
+      }
+    },
+    "rules": [
+      {
+        "requiredIf": {
+          "field": "ckupTypeCd",
+          "when": "schdlKndCd",
+          "equals": "HLTC0057"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "hsptlNm",
+          "when": "schdlKndCd",
+          "equals": "HLTC0057"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "schdlNm",
+          "when": "schdlKndCd",
+          "equals": "HLTC0058"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "schdlNm",
+          "when": "schdlKndCd",
+          "equals": "HLTC0059"
+        }
+      },
+      {
+        "requiredIf": {
+          "field": "schdlNm",
+          "when": "schdlKndCd",
+          "equals": "HLTC0060"
+        }
+      }
+    ]
+  },
+  {
+    "tool": "draft_schedule_update",
+    "label": "일정 수정",
+    "domain": "health",
+    "call": {
+      "method": "PATCH",
+      "path": "/api/pets/{petSn}/care-schedules/{schdlSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "schdlSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "schdlKndCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG19",
+        "codes": [
+          {
+            "cd": "HLTC0057",
+            "nm": "병원"
+          },
+          {
+            "cd": "HLTC0058",
+            "nm": "미용·목욕"
+          },
+          {
+            "cd": "HLTC0059",
+            "nm": "케어·투약"
+          },
+          {
+            "cd": "HLTC0060",
+            "nm": "기타"
+          }
+        ]
+      },
+      "schdlDt": {
+        "in": "body",
+        "type": "datetime"
+      },
+      "hrInptYn": {
+        "in": "body",
+        "type": "boolean"
+      },
+      "ckupTypeCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG01",
+        "codes": [
+          {
+            "cd": "HLTC0001",
+            "nm": "정기검진"
+          },
+          {
+            "cd": "HLTC0002",
+            "nm": "예방접종"
+          },
+          {
+            "cd": "HLTC0003",
+            "nm": "질병진료"
+          },
+          {
+            "cd": "HLTC0004",
+            "nm": "검사"
+          },
+          {
+            "cd": "HLTC0005",
+            "nm": "기타진료"
+          }
+        ]
+      },
+      "hsptlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 80
+      },
+      "schdlNm": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 40
+      },
+      "memoCn": {
+        "in": "body",
+        "type": "string",
+        "maxLength": 500
+      },
+      "cldrBadgeColrCd": {
+        "in": "body",
+        "type": "code",
+        "group": "HLTG21",
+        "codes": [
+          {
+            "cd": "HLTC0079",
+            "nm": "보라"
+          },
+          {
+            "cd": "HLTC0080",
+            "nm": "초록"
+          },
+          {
+            "cd": "HLTC0081",
+            "nm": "빨강"
+          },
+          {
+            "cd": "HLTC0082",
+            "nm": "파랑"
+          },
+          {
+            "cd": "HLTC0083",
+            "nm": "회색"
+          }
+        ]
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "end_observation_item",
+    "label": "관찰 종료",
+    "verb": "종료",
+    "domain": "health",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/observation-items/{obsrvArtclSn}/end"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "obsrvArtclSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "mark_all_notifications_read",
+    "label": "알림 모두 읽음 처리",
+    "domain": "notification",
+    "call": {
+      "method": "POST",
+      "path": "/api/notifications/read-all"
+    },
+    "params": {},
+    "rules": []
+  },
+  {
+    "tool": "mark_notification_read",
+    "label": "알림 읽음 처리",
+    "domain": "notification",
+    "call": {
+      "method": "POST",
+      "path": "/api/notifications/{inappNotiSn}/read"
+    },
+    "params": {
+      "inappNotiSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "mark_service_tutorial_viewed",
+    "label": "튜토리얼 그만 보기",
+    "verb": "저장",
+    "domain": "member",
+    "call": {
+      "method": "PUT",
+      "path": "/api/members/me/tutorial"
+    },
+    "params": {},
+    "rules": []
+  },
+  {
+    "tool": "reject_caregiver_invitation",
+    "label": "공동양육 초대 거절",
+    "verb": "거절",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/caregiver-invitations/{jntBrupInvtnSn}/reject"
+    },
+    "params": {
+      "jntBrupInvtnSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "set_representative_pet",
+    "label": "대표 반려동물 지정",
+    "verb": "지정",
+    "domain": "pet",
+    "call": {
+      "method": "POST",
+      "path": "/api/pets/{petSn}/representative"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  },
+  {
+    "tool": "unlink_caregiver",
+    "label": "공동양육 해제",
+    "verb": "해제",
+    "domain": "pet",
+    "call": {
+      "method": "DELETE",
+      "path": "/api/pets/{petSn}/caregivers/{brupRelSn}"
+    },
+    "params": {
+      "petSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      },
+      "brupRelSn": {
+        "in": "path",
+        "type": "long",
+        "required": true
+      }
+    },
+    "rules": []
+  }
+]

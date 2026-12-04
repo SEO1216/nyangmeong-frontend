@@ -4,11 +4,13 @@ import { BTN_PRIMARY } from '@/components/buttonStyles';
 import LoadError from '@/components/LoadError';
 import PostList, { POST_LIST_GRID } from '@/features/community/PostList';
 import { getBoardCode } from '@/features/community/postCodes';
-import { usePostInfiniteList } from '@/features/community/queries';
+import { usePostInfiniteList, usePostList } from '@/features/community/queries';
 import StoryRail from '@/features/community/StoryRail';
+import useMediaQuery from '@/hooks/useMediaQuery';
 import SubPageLayout from '@/layouts/SubPageLayout';
 import { PATHS } from '@/routes/paths';
 import Skeleton from '@/components/Skeleton';
+import { THUMB_COLS } from '@/constants/listLayout';
 
 const PAGE_SIZE = 10;
 const DESCRIPTION = '반려생활의 일상과 유용한 정보를 함께 나눠요';
@@ -16,26 +18,28 @@ const DESCRIPTION = '반려생활의 일상과 유용한 정보를 함께 나눠
 /** 로딩 자리: 카드 안쪽도 실제 카드 모양(왼쪽 글 · 오른쪽 썸네일)으로 그린다. 모바일은 실제 목록처럼 썸네일 있는 카드와 없는 카드를 섞는다 */
 function PostCardSkeleton({ hasThumbOnMobile }) {
   return (
-    <div
-      aria-hidden="true"
-      className="grid h-[208px] grid-cols-[minmax(0,1fr)_240px] gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 max-[760px]:h-auto max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden"
-    >
-      <div className="min-w-0 max-[760px]:order-2">
-        <div className="flex gap-2">
-          <Skeleton className="h-6 w-14 rounded-full" />
-          <Skeleton className="h-6 w-11 rounded-full" />
+    <div className="@container">
+      <div
+        aria-hidden="true"
+        className={`grid h-[208px] ${THUMB_COLS} gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 max-[760px]:h-auto max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden`}
+      >
+        <div className="min-w-0 max-[760px]:order-2">
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-14 rounded-full" />
+            <Skeleton className="h-6 w-11 rounded-full" />
+          </div>
+          <Skeleton className="mt-3 h-[22px] w-3/4" />
+          <Skeleton className="mt-4 h-3.5 w-full" />
+          <Skeleton className="mt-2 h-3.5 w-3/5" />
         </div>
-        <Skeleton className="mt-3 h-[22px] w-3/4" />
-        <Skeleton className="mt-4 h-3.5 w-full" />
-        <Skeleton className="mt-2 h-3.5 w-3/5" />
-      </div>
-      <Skeleton
-        className={`col-start-2 row-span-2 row-start-1 h-[150px] self-start rounded-[10px] max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line ${hasThumbOnMobile ? '' : 'max-[760px]:hidden'} max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:h-auto`}
-      />
-      <div className="flex items-center gap-2 max-[760px]:order-3">
-        <Skeleton className="size-6 rounded-full" />
-        <Skeleton className="h-3.5 w-20" />
-        <Skeleton className="h-3.5 w-28" />
+        <Skeleton
+          className={`col-start-2 row-span-2 row-start-1 h-[150px] self-start rounded-[10px] max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line ${hasThumbOnMobile ? '' : 'max-[760px]:hidden'} max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:h-auto`}
+        />
+        <div className="flex items-center gap-2 max-[760px]:order-3">
+          <Skeleton className="size-6 rounded-full" />
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-3.5 w-28" />
+        </div>
       </div>
     </div>
   );
@@ -69,6 +73,10 @@ function PostListSkeleton() {
             <PostCardSkeleton key={index} hasThumbOnMobile={index % 2 === 0} />
           ))}
         </div>
+        {/* 760px 이상은 쪽 번호가 있다(모바일은 무한 스크롤이라 없음) */}
+        <div aria-hidden="true" className="mt-7 hidden min-[760px]:block">
+          <Skeleton className="mx-auto h-9 w-64" />
+        </div>
       </div>
       <StoryRail action={writeAction} />
     </div>
@@ -95,21 +103,18 @@ export default function PostListPage() {
   const bbsCd = getBoardCode(boardName) ?? '';
   const board = bbsCd ? boardName : '';
   const mine = searchParams.get('mine') === '1';
+  /** 760px 미만(모바일)은 무한 스크롤, 그 밖은 ?page= 쪽 번호. 쓰는 쪽만 요청한다 */
+  const isMobile = useMediaQuery('(width < 760px)');
+  const page = Number(searchParams.get('page')) || 1;
+  const listParams = { size: PAGE_SIZE, bbsCd, sort, keyword, mineYn: mine };
+  const infinite = usePostInfiniteList(listParams, { enabled: isMobile });
+  const paged = usePostList({ ...listParams, page }, { enabled: !isMobile });
   const {
     data: posts,
     isPending,
     isError,
     refetch,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = usePostInfiniteList({
-    size: PAGE_SIZE,
-    bbsCd,
-    sort,
-    keyword,
-    mineYn: mine,
-  });
+  } = isMobile ? infinite : paged;
 
   /** 기본값(최신순)과 빈 값은 URL에 남기지 않는다. 검색어는 ?q=, 내 글만 보기는 ?mine=1 */
   const setQuery = (
@@ -141,6 +146,15 @@ export default function PostListPage() {
   const handleMineChange = (nextMine, typed = keyword) =>
     setQuery({ board, sort, keyword: typed, mine: nextMine });
 
+  const handlePageChange = (nextPage) =>
+    setQuery({
+      board,
+      sort,
+      keyword,
+      mine,
+      page: nextPage > 1 ? nextPage : '',
+    });
+
   let body;
   if (isPending) {
     body = <PostListSkeleton />;
@@ -167,9 +181,12 @@ export default function PostListPage() {
         onSortChange={handleSortChange}
         onMineChange={handleMineChange}
         onSearch={handleSearch}
-        hasNext={Boolean(hasNextPage)}
-        isFetchingNext={isFetchingNextPage}
-        onLoadMore={fetchNextPage}
+        isMobile={isMobile}
+        page={page}
+        onPageChange={handlePageChange}
+        hasNext={Boolean(infinite.hasNextPage)}
+        isFetchingNext={infinite.isFetchingNextPage}
+        onLoadMore={infinite.fetchNextPage}
         onReset={() => setSearchParams({})}
         action={writeAction}
       />

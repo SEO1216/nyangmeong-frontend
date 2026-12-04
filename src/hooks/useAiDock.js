@@ -70,24 +70,17 @@ export default function useAiDock({ mbrSn = null, shown = true } = {}) {
   }
   const bubbleVisible = shown && bubble.key === memberKey && bubble.visible;
 
-  /** 말풍선은 한 번 뜬 것으로 기록한다. 펼치거나 닫을 때까지 유지 */
-  useEffect(() => {
-    if (bubbleVisible) writeStorage(bubble.key, '1');
-  }, [bubbleVisible, bubble.key]);
-
   const updateCollapsed = useCallback((next) => {
     setCollapsed(next);
     writeStorage(DOCK_KEY, next ? 'closed' : 'open');
   }, []);
 
-  const closeBubble = useCallback(
-    () => setBubble((prev) => ({ ...prev, visible: false })),
-    [],
-  );
-  const expand = useCallback(() => {
-    updateCollapsed(false);
-    closeBubble();
-  }, [updateCollapsed, closeBubble]);
+  /** 말풍선은 [AI]로 AI 매니저에 처음 들어갈 때 지우고 본 것으로 기록한다. 그 전까지는 펼치거나 다시 와도 계속 뜬다(추가-1) */
+  const closeBubble = useCallback(() => {
+    if (bubble.key !== null) writeStorage(bubble.key, '1');
+    setBubble((prev) => ({ ...prev, visible: false }));
+  }, [bubble.key]);
+  const expand = useCallback(() => updateCollapsed(false), [updateCollapsed]);
 
   const onPointerDown = (event) => {
     if (!isMobile) return;

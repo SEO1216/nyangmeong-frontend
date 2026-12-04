@@ -1,9 +1,13 @@
 import useRouteCountdown, { ROUTE_GRACE_SECONDS } from './useRouteCountdown';
 import AiAvatar from './AiAvatar';
 
-/** 이동 안내 말풍선 */
+/**
+ * 이동 안내 말풍선
+ * - isModal(채팅 창 열기)은 본창을 옮기지 않으므로 "이동" 대신 "열게요"(추가-1)
+ */
 export default function RouteGuideBubble({
   label,
+  isModal = false,
   status,
   onCancel,
   onElapsed,
@@ -17,12 +21,20 @@ export default function RouteGuideBubble({
       <AiAvatar pet={avatarPet} />
       <div className="max-w-[592px] rounded-[4px_18px_18px_18px] border border-line bg-white px-4 py-3 text-[15px] leading-relaxed text-ink">
         <p>
-          <b>{label}</b> 화면으로 이동할게요.
+          {isModal ? (
+            <>
+              <b>{label}</b> 창을 열게요.
+            </>
+          ) : (
+            <>
+              <b>{label}</b> 화면으로 이동할게요.
+            </>
+          )}
         </p>
         {isWaiting ? (
           <div className="mt-3 flex items-center gap-3">
             <span role="timer" className="shrink-0 text-sm text-muted">
-              <b>{secondsLeft}</b>초 후 이동합니다
+              <b>{secondsLeft}</b>초 후 {isModal ? '열려요' : '이동합니다'}
             </span>
             <div
               aria-hidden="true"
@@ -45,7 +57,7 @@ export default function RouteGuideBubble({
           </div>
         ) : (
           <p className="mt-2 border-t border-dashed border-line pt-2 text-sm text-muted">
-            이동을 취소했어요. 계속 대화할 수 있어요.
+            {isModal ? '열기를' : '이동을'} 취소했어요. 계속 대화할 수 있어요.
           </p>
         )}
       </div>

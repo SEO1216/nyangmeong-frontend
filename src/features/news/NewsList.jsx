@@ -7,7 +7,8 @@ import {
   FILTER_CHIP_ON,
 } from '@/components/buttonStyles';
 import EmptyResult from '@/components/EmptyResult';
-import LoadMore from '@/components/LoadMore';
+import ListPager from '@/components/ListPager';
+import { THUMB_COLS } from '@/constants/listLayout';
 import SearchInput from '@/components/SearchInput';
 import useSearchDraft from '@/hooks/useSearchDraft';
 import { PATHS } from '@/routes/paths';
@@ -34,13 +35,13 @@ function NewsCard({ item, search }) {
   const thumbSrc = isAdmin ? publicFileUrl(item.atchFileSn) : item.thmbUrlPath;
   const hasThumb = Boolean(thumbSrc) && !thumbFailed;
   return (
-    <li>
+    <li className="@container">
       <Link
         to={generatePath(PATHS.COMMUNITY_NEWS_DETAIL, {
           newsSn: item.newsSn,
         })}
         state={{ listSearch: search }}
-        className={`group grid gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 transition hover:border-brand-100 max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden ${hasThumb ? 'grid-cols-[minmax(0,1fr)_240px]' : 'grid-cols-1'}`}
+        className={`group grid gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 transition hover:border-brand-100 max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden ${hasThumb ? THUMB_COLS : 'grid-cols-1'}`}
       >
         <div className="min-w-0 max-[760px]:order-2">
           <NewsCategoryBadge news={item} />
@@ -80,6 +81,9 @@ export default function NewsList({
   keyword,
   onCategoryChange,
   onSearch,
+  isMobile,
+  page,
+  onPageChange,
   hasNext,
   isFetchingNext,
   onLoadMore,
@@ -144,8 +148,8 @@ export default function NewsList({
         {content.length === 0 ? (
           <EmptyResult
             icon={<SearchX size={32} aria-hidden="true" />}
-            title="해당하는 뉴스가 없어요"
-            description="다른 카테고리를 고르거나 검색어를 바꿔 보세요"
+            title="검색 결과가 없어요"
+            description="검색어나 필터를 바꿔 다시 찾아보세요"
           >
             <button
               type="button"
@@ -166,10 +170,14 @@ export default function NewsList({
           </ul>
         )}
 
-        <LoadMore
+        <ListPager
+          isMobile={isMobile}
           hasNext={hasNext}
-          isFetching={isFetchingNext}
-          onLoad={onLoadMore}
+          isFetchingNext={isFetchingNext}
+          onLoadMore={onLoadMore}
+          page={page}
+          totalPages={news.totalPages}
+          onPageChange={onPageChange}
         />
       </div>
     </div>

@@ -9,6 +9,7 @@ import { showToast } from '@/components/toastStore';
 import { useFileImage } from '@/hooks/useFileImage';
 import useKakaoMap from '@/hooks/useKakaoMap';
 import { careKeys } from '@/features/community/careQueries';
+import { notificationKeys } from '@/features/notification/queries';
 import { searchPlaces } from '@/utils/placeSearch';
 import {
   acceptCareMatch,
@@ -27,7 +28,7 @@ import {
   leaveChatRoom,
   readChatRoom,
   rejectDealCancel,
-  reportRoomPost,
+  reportChatRoom,
   requestCareCompletion,
   requestCareMatch,
   requestDealCancel,
@@ -197,12 +198,17 @@ export const useCreateChatRoom = () => {
   });
 };
 
+/** 읽음이 성공하면 서버가 그 방의 거래 알림도 읽음 처리하므로 헤더 종 배지와 알림 목록도 바로 맞춘다(60초 폴링을 기다리지 않음) */
 export const useReadChatRoom = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: readChatRoom,
-    onSuccess: () => invalidateSummaries(queryClient),
+    onSuccess: () => {
+      invalidateSummaries(queryClient);
+      queryClient.invalidateQueries({ queryKey: notificationKeys.unreadCount });
+      queryClient.invalidateQueries({ queryKey: notificationKeys.list });
+    },
   });
 };
 
@@ -266,18 +272,20 @@ export const useDealAction = (room) => {
   return useMutation({
     mutationFn: ({ action, cnclRsn }) =>
       DEAL_API[action]({ otoChatRoomSn, petPrtcMtchSn, cnclRsn }),
-    onSettled: () => {
-      queryClient.invalidateQueries({
-        queryKey: chatKeys.detail(otoChatRoomSn),
-      });
-      queryClient.invalidateQueries({
-        queryKey: chatKeys.messages(otoChatRoomSn),
-      });
-      queryClient.invalidateQueries({ queryKey: ['care-matches'] });
-      queryClient.invalidateQueries({ queryKey: chatKeys.lists });
-      /** 펫돌봄 글·목록의 모집 상태 칩(매칭완료 등)과 채팅 인원수도 함께 맞춘다 */
-      queryClient.invalidateQueries({ queryKey: careKeys.all });
-    },
+    /** 다시 받을 때까지 isPending을 유지해 거래 버튼을 두 번 누르지 못하게 한다(Promise 반환) */
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: chatKeys.detail(otoChatRoomSn),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: chatKeys.messages(otoChatRoomSn),
+        }),
+        queryClient.invalidateQueries({ queryKey: ['care-matches'] }),
+        queryClient.invalidateQueries({ queryKey: chatKeys.lists }),
+        /** 펫돌봄 글·목록의 모집 상태 칩(매칭완료 등)과 채팅 인원수도 함께 맞춘다 */
+        queryClient.invalidateQueries({ queryKey: careKeys.all }),
+      ]),
     onError: (error) => showToast(error.message, { type: 'error' }),
   });
 };
@@ -323,6 +331,6 @@ export const useLeaveChatRoom = (otoChatRoomSn) => {
   });
 };
 
-/** 채팅방 메뉴 [신고하기]: 방의 돌봄 글을 신고 */
-export const useReportRoomPost = () =>
-  useMutation({ mutationFn: reportRoomPost });
+/** 채팅방 메뉴 [신고하기]: 채팅 상대를 방 번호로 신고 */
+export const useReportChatRoom = () =>
+  useMutation({ mutationFn: reportChatRoom });

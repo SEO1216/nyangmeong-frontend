@@ -14,6 +14,7 @@ import {
   useCareItems,
   useSaveCareIndications,
   useSaveHealthWidgets,
+  useSavePetHealthWidgets,
 } from '../queries';
 import WidgetPicker from './WidgetPicker';
 import {
@@ -36,6 +37,7 @@ const NARROW_EDIT_STEPS = ['항목 고르기', '순서 바꾸기'];
  * - mode 'tutorial': 1 시작 → 2 대시보드 항목 → 3 케어리스트 항목 → 4 완료. 1~3단계의 [나중에 할래요]·×·Esc·배경은 추천 3개 저장(D3)이고 케어는 저장하지 않음, 4단계 ×는 [건강기록 보러 가기]와 같음
  * - 3단계 케어리스트 항목: 5개 이상, 처방·반복 예방 연동 항목은 항상 표시. 4단계에서 기록 항목과 함께 저장(케어 먼저: 기록 항목이 저장되면 튜토리얼이 닫힘)
  * - isReplay(이미 고른 항목이 있는 회원이 튜토리얼을 다시 엶): 2단계 처음 체크는 savedIds, 1~3단계의 [나중에 할래요]·×·Esc·배경은 저장 없이 닫음. 4단계 저장은 같음 (※신규 정책)
+ * - 저장 대상: 튜토리얼은 모든 반려동물(PUT /members/me), 편집은 선택한 반려동물(petSn)에만
  * - mode 'edit': 2단계만. [저장]은 고른 항목 저장, [취소]·×·Esc·배경은 저장 없이 닫음(D7)
  *   760px 미만은 1 항목 고르기 → 2 순서 바꾸기 (※신규 정책). 1단계는 [취소]·[다음 ›]만, 저장은 2단계 [저장하기]. [‹ 이전]은 고른 내용을 두고 1단계로
  * - 저장 실패: 서버 message 토스트. [나중에 할래요]·×·Esc는 그래도 닫고(다음에 들어오면 다시 열림), 4단계·편집 저장은 모달을 유지해 다시 시도(저장된 케어는 다시 보내지 않음)
@@ -43,7 +45,6 @@ const NARROW_EDIT_STEPS = ['항목 고르기', '순서 바꾸기'];
 export default function WidgetTutorialModal({
   mode,
   isReplay = false,
-  mbrSn,
   petSn,
   petNm,
   savedIds,
@@ -60,7 +61,10 @@ export default function WidgetTutorialModal({
     isEdit || (isReplay && savedIds.length > 0) ? savedIds : null,
   );
   const [lastPickedId, setLastPickedId] = useState(null);
-  const saveWidgets = useSaveHealthWidgets();
+  /** 튜토리얼은 모든 반려동물에, 편집은 선택한 반려동물에만 저장 */
+  const saveAllWidgets = useSaveHealthWidgets();
+  const savePetWidgets = useSavePetHealthWidgets();
+  const saveWidgets = isEdit ? savePetWidgets : saveAllWidgets;
   /** 케어리스트 항목: 사람이 칩을 누르기 전에는 null -> 서버의 indctYn 그대로 */
   const care = useCareItems(isEdit ? null : petSn);
   const [pickedCareSns, setPickedCareSns] = useState(null);
@@ -95,7 +99,7 @@ export default function WidgetTutorialModal({
     if (saveWidgets.isPending) return;
     saveWidgets.mutate(
       /** 미리보기 순서(고른 순서 + 새 항목 맨 뒤, 끌어서 바꾼 순서) 그대로 저장. 튜토리얼 시작 항목은 4묶음 순서 */
-      { mbrSn, widgetIds: keepWidgetOrder(widgetIds) },
+      { petSn, widgetIds: keepWidgetOrder(widgetIds) },
       {
         onSuccess: () => {
           showToast(message, { type: 'success' });
@@ -164,7 +168,7 @@ export default function WidgetTutorialModal({
   };
 
   const title = isEdit
-    ? '대시보드 편집'
+    ? `${petNm}의 대시보드 편집`
     : step === 1
       ? `${petNm}에게 필요한 기록과 케어를 골라요`
       : step === 2
@@ -339,6 +343,9 @@ export default function WidgetTutorialModal({
             <br />
             지금 안 골라도 나중에 [대시보드 편집]·[항목 관리]에서 바꿀 수
             있어요.
+            <br />
+            처음 고른 항목은 모든 반려동물에 똑같이 적용돼요. 나중에 반려동물마다
+            바꿀 수 있어요.
           </p>
           <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-ink-2">
             <span className="inline-flex items-center gap-1.5">

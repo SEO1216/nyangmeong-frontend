@@ -4,7 +4,7 @@ import Avatar from '@/components/Avatar';
 import { BTN_SECONDARY } from '@/components/buttonStyles';
 import EmptyResult from '@/components/EmptyResult';
 import FileImage from '@/components/FileImage';
-import LoadMore from '@/components/LoadMore';
+import ListPager from '@/components/ListPager';
 import useSearchDraft from '@/hooks/useSearchDraft';
 import { PATHS } from '@/routes/paths';
 import { formatRelativeTime } from '@/utils/formatDate';
@@ -12,11 +12,15 @@ import { publicFileUrl } from '@/utils/fileUrl';
 import ImagePlaceholder from './ImagePlaceholder';
 import PostBadges from './PostBadges';
 import PostFilters from './PostFilters';
+import {
+  FOOTER_WRAP_NARROW,
+  LIST_RAIL_COLS,
+  THUMB_COLS,
+} from '@/constants/listLayout';
 import StoryRail from './StoryRail';
 
 /** 왼쪽(필터·목록)과 오른쪽 레일. 로딩 자리도 같은 배치를 쓴다 */
-export const POST_LIST_GRID =
-  'grid grid-cols-[minmax(0,1fr)_280px] items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-2 max-[1100px]:gap-x-5 max-[760px]:grid-cols-1';
+export const POST_LIST_GRID = `grid ${LIST_RAIL_COLS} items-start gap-x-8 gap-y-10 max-[1100px]:grid-cols-2 max-[1100px]:gap-x-5 max-[760px]:grid-cols-1`;
 
 export default function PostList({
   posts,
@@ -28,6 +32,9 @@ export default function PostList({
   onSortChange,
   onMineChange,
   onSearch,
+  isMobile,
+  page,
+  onPageChange,
   hasNext,
   isFetchingNext,
   onLoadMore,
@@ -71,6 +78,9 @@ export default function PostList({
           <EmptyResult
             icon={<SearchX size={32} aria-hidden="true" />}
             title={mine ? '내가 쓴 글이 없어요' : '검색 결과가 없어요'}
+            description={
+              mine ? undefined : '검색어나 필터를 바꿔 다시 찾아보세요'
+            }
           >
             <button
               type="button"
@@ -83,13 +93,13 @@ export default function PostList({
         ) : (
           <ul className="flex flex-col gap-3 max-[760px]:gap-2">
             {content.map((item) => (
-              <li key={item.pstSn}>
+              <li key={item.pstSn} className="@container">
                 <Link
                   to={generatePath(PATHS.COMMUNITY_POST_DETAIL, {
                     pstSn: item.pstSn,
                   })}
                   state={{ listSearch: search }}
-                  className={`group grid gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 transition hover:border-brand-100 max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden ${item.thumbAtchFileSn ? 'grid-cols-[minmax(0,1fr)_240px]' : 'grid-cols-1'}`}
+                  className={`group grid gap-x-8 gap-y-4 rounded-[14px] border border-line bg-white px-7 py-6 transition hover:border-brand-100 max-[760px]:grid-cols-1 max-[760px]:gap-3 max-[760px]:px-4 max-[760px]:pt-4 max-[760px]:pb-5 max-[760px]:overflow-hidden ${item.thumbAtchFileSn ? THUMB_COLS : 'grid-cols-1'}`}
                 >
                   <div className="min-w-0 max-[760px]:order-2">
                     <PostBadges post={item} showPopular={sort !== 'hot'} />
@@ -97,7 +107,7 @@ export default function PostList({
                       {item.pstTtl}
                     </h3>
                     <p
-                      className={`mt-3 line-clamp-2 text-base leading-[1.6] text-ink-2 max-[760px]:text-sm ${item.thumbAtchFileSn ? 'min-h-[3.2em]' : ''}`}
+                      className={`mt-3 line-clamp-2 text-base leading-[1.6] text-ink-2 max-[760px]:text-sm ${item.thumbAtchFileSn ? 'min-h-[3.2em] max-[760px]:min-h-0' : ''}`}
                     >
                       {item.pstCn}
                     </p>
@@ -105,7 +115,7 @@ export default function PostList({
                   {item.thumbAtchFileSn && (
                     <span
                       aria-hidden="true"
-                      className="relative col-start-2 row-span-2 row-start-1 min-h-[150px] self-stretch overflow-hidden rounded-[10px] bg-surface-2 max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:min-h-0"
+                      className="relative col-start-2 row-span-2 row-start-1 min-h-[150px] self-stretch overflow-hidden rounded-[10px] bg-surface-2 max-[760px]:-mx-4 max-[760px]:-mt-4 max-[760px]:rounded-none max-[760px]:border-b max-[760px]:border-line max-[760px]:order-1 max-[760px]:col-start-1 max-[760px]:row-span-1 max-[760px]:row-start-auto max-[760px]:aspect-[16/9] max-[760px]:min-h-0 max-[760px]:w-[calc(100%+2rem)] max-[760px]:self-start"
                     >
                       <FileImage
                         src={publicFileUrl(item.thumbAtchFileSn)}
@@ -116,7 +126,9 @@ export default function PostList({
                       />
                     </span>
                   )}
-                  <div className="col-start-1 flex items-center justify-between gap-3 text-sm text-subtle max-[760px]:order-3">
+                  <div
+                    className={`col-start-1 flex items-center justify-between gap-x-3 gap-y-2 text-sm text-subtle max-[760px]:order-3 ${FOOTER_WRAP_NARROW}`}
+                  >
                     <span className="inline-flex min-w-0 items-center gap-2">
                       <Avatar
                         src={publicFileUrl(item.mbrAtchFileSn)}
@@ -150,10 +162,14 @@ export default function PostList({
           </ul>
         )}
 
-        <LoadMore
+        <ListPager
+          isMobile={isMobile}
           hasNext={hasNext}
-          isFetching={isFetchingNext}
-          onLoad={onLoadMore}
+          isFetchingNext={isFetchingNext}
+          onLoadMore={onLoadMore}
+          page={page}
+          totalPages={posts.totalPages}
+          onPageChange={onPageChange}
         />
       </div>
 
